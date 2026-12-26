@@ -1,0 +1,5 @@
+#import "Effects/VST3/SDVST3Plugin.h"
+#import "Effects/AudioUnit/SDAudioUnitView.h"
+#import "LogicPro/SDLogicFSRef.h"
+#import "Sampler/Link/SDSharedMemory.h"
+#import "Transcription/SDSpeech.h"

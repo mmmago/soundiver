@@ -1,0 +1,33 @@
+// The icon of Soundiver.exe, and what Windows says of it. SD_VERSION and SD_VERSION_NUMBERS come from Tools/build.ps1.
+#include <winver.h>
+#define TEXT_OF(x) #x
+#define TEXT(x) TEXT_OF(x)
+
+1 ICON "Soundiver.ico"
+1 24 "Soundiver.manifest"
+
+1 VERSIONINFO
+FILEVERSION SD_VERSION_NUMBERS
+PRODUCTVERSION SD_VERSION_NUMBERS
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Soundiver"
+            VALUE "FileDescription", "Soundiver"
+            VALUE "FileVersion", TEXT(SD_VERSION)
+            VALUE "ProductName", "Soundiver"
+            VALUE "ProductVersion", TEXT(SD_VERSION)
+            VALUE "LegalCopyright", "GPL 3.0"
+            VALUE "OriginalFilename", "Soundiver.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

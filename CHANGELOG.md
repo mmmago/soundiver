@@ -1,0 +1,19 @@
+# Changelog
+
+The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## Unreleased
+
+## 1.0 - 2026-12-26
+
+First public version, for macOS 15 and later, and for Windows 11 on ARM64 and x64.
+
+- Search: databases of your own folders and disks, by name, description, folder and category, in tabs. Sounds can be sorted into categories automatically.
+- Spot to Pro Tools, Ableton Live, REAPER, Premiere Pro and SoundCraft, and to Logic Pro on macOS: the whole sound or several parts of it, over the tracks that you selected.
+- Shape a sound before it goes: pitch, speed, gain, pan, stereo width, MS, conversion from mono to immersive formats and Ambisonics. The gain and the pitch can be drawn over the waveform. Your files are never changed.
+- Effects: VST3, and Audio Units on macOS, in chains that can be kept as presets.
+- Transcription on your own computer, for one sound or a whole database, and a search in what is said. By macOS's own recognizer (macOS 26 and later) or by Parakeet, which finds the language by itself among 25 European ones, and is downloaded once from Settings → Transcription (about 670 MB).
+- Sampler: eight tracks and a mixer, with loops, grains, regions played by chance, notes that start when the key is released, LFOs, envelopes, modulations, effects and a surround panner up to 7.1. The last minute played is always recorded, and can be put on a track again.
+- Plug-ins: the Sampler in your DAW, and the Host, which brings the sound of the app's sampler to a track. VST3 on both systems, and Audio Units on macOS.
+- Universe: each sound is a dot, next to those that sound like it.
+- Updates: when a newer version is on GitHub, Soundiver says so as it opens, with what is new, and "Install and Relaunch" does the rest.

@@ -1,0 +1,12 @@
+module SDPlatform {
+    header "SDPlatform.h"
+    export *
+}
+module SDAccelerate {
+    header "SDAccelerate.h"
+    export *
+}
+module SQLite3 {
+    header "../../Vendor/SQLite/sqlite3.h"
+    export *
+}

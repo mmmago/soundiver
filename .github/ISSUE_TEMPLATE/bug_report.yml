@@ -1,0 +1,30 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Soundiver
+      description: Soundiver › About Soundiver
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: macOS 15.6, M1 Pro
+    validations:
+      required: true
+  - type: input
+    id: daw
+    attributes:
+      label: DAW and its version
+      description: Only for spotting and the plug-ins.

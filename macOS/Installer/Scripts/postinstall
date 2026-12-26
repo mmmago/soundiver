@@ -1,0 +1,4 @@
+#!/bin/sh
+# macOS lists the Audio Units again: otherwise, a DAW may not see the new ones until the Mac restarts.
+killall -q AudioComponentRegistrar
+exit 0

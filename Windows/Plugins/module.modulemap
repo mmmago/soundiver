@@ -1,0 +1,4 @@
+module SDPluginCore {
+    header "../../macOS/Plugins/Common/PluginCore.h"
+    export *
+}

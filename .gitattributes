@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+
+# Not counted as this project's code on GitHub.
+macOS/Vendor/** linguist-vendored -whitespace
+Windows/Vendor/** linguist-vendored -whitespace
+THIRD-PARTY-LICENSES.txt -whitespace

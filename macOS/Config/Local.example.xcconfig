@@ -1,0 +1,4 @@
+// Copy this file to Local.xcconfig, in the same folder, to sign with your own certificate. macOS then remembers what you allowed
+// the app to do (folders, Apple Events, speech recognition) from one build to the next.
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = YOURTEAMID

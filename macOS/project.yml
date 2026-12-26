@@ -1,0 +1,456 @@
+name: Soundiver
+options:
+  bundleIdPrefix: mago
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "15.0"
+# The bundle identifier and the code signing.
+configFiles:
+  Debug: Config/Soundiver.xcconfig
+  Release: Config/Soundiver.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    # The version of the app and of the plug-ins, also read by Windows. With another one, change the Audio Units' own ("version: 65536", 1.0.0 as 0x010000) and `AppRelease`.
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  grpc-swift-2:
+    url: https://github.com/grpc/grpc-swift-2
+    from: 2.4.0
+  grpc-swift-nio-transport:
+    url: https://github.com/grpc/grpc-swift-nio-transport
+    from: 2.4.0
+targetTemplates:
+  # The plug-ins for the DAWs (Plugins): two of them, in three formats. A bundle has the Swift of its plug-in, compiled under a module name of its own (a DAW can load several), and the wrapper of its format.
+  Plugin:
+    type: bundle
+    platform: macOS
+    sources:
+      - path: Plugins/Common
+      - path: Sources/Sampler/Link/SDSharedMemory.c
+      # The licenses go with each plug-in: it can be installed without the app.
+      - path: ../LICENSE
+        buildPhase: resources
+      - path: ../THIRD-PARTY-LICENSES.txt
+        buildPhase: resources
+    settings:
+      base:
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Plugins/Common $(SRCROOT)/Sources $(SRCROOT)/Vendor/VST3SDK $(SRCROOT)/Vendor/AudioUnitSDK/include $(SRCROOT)/Vendor/AAXSDK $(SRCROOT)/Vendor/AAXSDK/Interfaces $(SRCROOT)/Vendor/AAXSDK/Interfaces/ACF
+        CLANG_WARN_DOCUMENTATION_COMMENTS: NO
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_SYMBOLS_PRIVATE_EXTERN: YES
+        GENERATE_PKGINFO_FILE: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+  PluginAU:
+    templates: [Plugin]
+    sources:
+      - path: Plugins/AU
+        excludes: ["*.plist"]
+      # Apache 2.0 license, see Vendor/AudioUnitSDK/LICENSE.txt.
+      - path: Vendor/AudioUnitSDK/src/AudioUnitSDK
+        compilerFlags: -w
+    dependencies:
+      - sdk: AudioToolbox.framework
+      - sdk: CoreAudioKit.framework
+      - sdk: CoreMIDI.framework
+    settings:
+      base:
+        WRAPPER_EXTENSION: component
+        CLANG_CXX_LANGUAGE_STANDARD: c++23
+  PluginVST3:
+    templates: [Plugin]
+    sources:
+      - path: Plugins/VST3
+        excludes: ["*.plist"]
+    settings:
+      base:
+        WRAPPER_EXTENSION: vst3
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+  PluginAAX:
+    templates: [Plugin]
+    sources:
+      - path: Plugins/AAX
+        excludes: ["*.plist"]
+      # Avid's commercial license, or GPL v3: see Vendor/AAXSDK/LICENSE.txt.
+      - path: Vendor/AAXSDK/Libs/AAXLibrary/source
+        excludes: ["*.Win.cpp"]
+        compilerFlags: -w
+      - path: Vendor/AAXSDK/Interfaces/AAX_Exports.cpp
+        compilerFlags: -w
+      - path: Vendor/AAXSDK/Interfaces/ACF/CACFClassFactory.cpp
+        compilerFlags: -w
+    settings:
+      base:
+        WRAPPER_EXTENSION: aaxplugin
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        WARNING_CFLAGS: -Wno-multichar -Wno-four-char-constants
+  # The app's sampler, its effects and its window. Plugins/Sampler has what goes in place of the rest of the app.
+  PluginSampler:
+    sources:
+      - path: Plugins/Sampler
+      - path: Sources/App
+        includes: [EditRecorder.swift, KeyAction.swift, KeyActionButton.swift, KeyActionGroup.swift, KeyBindings.swift, KeyConflict.swift, KeyShortcut.swift, SpottedFiles.swift]
+      - path: Sources/Audio
+        excludes: [MultiMonoFile.swift, MultiMonoGroup.swift]
+      - path: Sources/Editor
+        includes: [AddEffectButton.swift, ControlMotion.swift, EffectAlerts.swift, EffectBrowser.swift, EffectBrowserRow.swift, EffectChainBar.swift, EffectChip.swift, EffectPresetRow.swift, FaderDrawing.swift, HoverKeys.swift, KnobNSView.swift, LevelMeterNSView.swift, LevelMeterState.swift, MeterLamps.swift, MotionFollower.swift, "NSImage+Bitmap.swift", PillNSSlider.swift, PillSlider.swift, QuickBitmap.swift, ResettableNSSlider.swift, ResettableSlider.swift, Steady.swift, TimeRuler.swift]
+      - path: Sources/Effects
+      - path: Sources/Pitch
+      - path: Sources/ProTools
+        includes: [PortionPlacement.swift, SpotJob.swift]
+      - path: Sources/Routing
+      - path: Sources/Sampler
+        excludes: [SamplerButton.swift, SamplerKeys.swift, SamplerView.swift, Link/HostLevels.swift, Link/SDSharedMemory.c]
+      - path: Sources/Settings
+        includes: [AppearanceMode.swift, MeterStyle.swift]
+      - path: Sources/Shared
+      - path: Vendor/VST3SDK/pluginterfaces/base/funknown.cpp
+      - path: Vendor/VST3SDK/pluginterfaces/base/coreiids.cpp
+    dependencies:
+      - target: PluginScanner
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: Plugins/Sampler/Sampler-Bridging-Header.h
+  PluginHost:
+    sources:
+      - path: Plugins/Host
+      # The logo in its window.
+      - path: icon.svg
+        buildPhase: resources
+      - path: Sources/Audio
+        includes: [Ambisonics.swift, ChannelMap.swift, WAVWriter.swift]
+      - path: Sources/Editor
+        includes: [LevelMeterNSView.swift, LevelMeterState.swift, MeterLamps.swift, QuickBitmap.swift]
+      - path: Sources/Routing
+        includes: [ChannelFormat.swift, Speaker.swift]
+      - path: Sources/Sampler
+        includes: [Link/HostLevels.swift, Link/SamplerLink.swift, Link/SamplerLinkReader.swift, Link/SharedMemory.swift, SincTable.swift, Surround/SurroundLayout.swift]
+      - path: Sources/Settings
+        includes: [AppearanceMode.swift, MeterStyle.swift]
+      - path: Sources/Shared
+        includes: [AppIdentity.swift, RGBColor.swift]
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: Plugins/Host/Host-Bridging-Header.h
+targets:
+  Soundiver:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+      # Only the parts of the VST3 SDK the host needs (MIT license, see Vendor/VST3SDK/LICENSE.txt).
+      - Vendor/VST3SDK/pluginterfaces/base/funknown.cpp
+      - Vendor/VST3SDK/pluginterfaces/base/coreiids.cpp
+      # Finds the voices for Parakeet (MIT license, see ../Windows/Vendor/Silero/LICENSE).
+      - path: ../Windows/Vendor/Silero/silero_vad.onnx
+        buildPhase: resources
+      # The licenses go with the app.
+      - path: ../LICENSE
+        buildPhase: resources
+      - path: ../THIRD-PARTY-NOTICES.md
+        buildPhase: resources
+      - path: ../THIRD-PARTY-LICENSES.txt
+        buildPhase: resources
+    dependencies:
+      # They run Parakeet, and are only opened once it's needed (SDSpeech.cpp). From Tools/fetch-speech.sh.
+      - framework: build/speech/libonnxruntime.dylib
+        link: false
+        embed: true
+        codeSign: true
+      - framework: build/speech/libsherpa-onnx-c-api.dylib
+        link: false
+        embed: true
+        codeSign: true
+      # Reads VST3 bundles in a process of its own, see VST3Scanner.
+      - target: PluginScanner
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
+      # Native REAPER extension copied into ~/Library/Application Support/REAPER/UserPlugins.
+      - target: ReaperPlugin
+        link: false
+        embed: true
+        codeSign: true
+        copy:
+          destination: resources
+      - sdk: CoreAudioKit.framework
+      - package: grpc-swift-2
+        product: GRPCCore
+      - package: grpc-swift-nio-transport
+        product: GRPCNIOTransportHTTP2
+      - sdk: libsqlite3.tbd
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Soundiver
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        NSDesktopFolderUsageDescription: Soundiver reads the sounds of the databases you add.
+        NSDocumentsFolderUsageDescription: Soundiver reads the sounds of the databases you add.
+        NSDownloadsFolderUsageDescription: Soundiver reads the sounds of the databases you add.
+        NSRemovableVolumesUsageDescription: Soundiver reads the sounds of the databases you add.
+        NSNetworkVolumesUsageDescription: Soundiver reads the sounds of the databases you add.
+        NSSpeechRecognitionUsageDescription: Soundiver writes down what is said on the channel you solo, on this Mac.
+        NSAppleEventsUsageDescription: Soundiver sends spotted sounds to Logic Pro.
+        # The presets of the sampler, opened from the Finder.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: mago.soundiver.sampler-preset
+            UTTypeDescription: Soundiver Sampler Preset
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [soundiverpreset]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Soundiver Sampler Preset
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [mago.soundiver.sampler-preset]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOUNDIVER_BUNDLE_IDENTIFIER)
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: Sources/Soundiver.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Soundiver-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Vendor/VST3SDK $(SRCROOT)/../Windows/Vendor/sherpa-onnx
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        CLANG_WARN_DOCUMENTATION_COMMENTS: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  PluginScanner:
+    type: tool
+    platform: macOS
+    sources:
+      - Scanner
+      - Sources/Effects/VST3
+      - Vendor/VST3SDK/pluginterfaces/base/funknown.cpp
+      - Vendor/VST3SDK/pluginterfaces/base/coreiids.cpp
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: AudioToolbox.framework
+    settings:
+      base:
+        PRODUCT_NAME: PluginScanner
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: Scanner/PluginScanner.entitlements
+        HEADER_SEARCH_PATHS: $(SRCROOT)/Vendor/VST3SDK $(SRCROOT)/Sources/Effects/VST3
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        CLANG_WARN_DOCUMENTATION_COMMENTS: NO
+        SKIP_INSTALL: YES
+  ReaperPlugin:
+    type: library.dynamic
+    platform: macOS
+    sources:
+      - ReaperPlugin
+    settings:
+      base:
+        PRODUCT_NAME: reaper_soundiver
+        EXECUTABLE_PREFIX: ""
+        EXECUTABLE_EXTENSION: dylib
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        ARCHS: "$(ARCHS_STANDARD)"
+        ONLY_ACTIVE_ARCH: NO
+        SKIP_INSTALL: YES
+  SoundiverTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests]
+    dependencies:
+      - target: Soundiver
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  SamplerAU:
+    templates: [PluginAU, PluginSampler]
+    info:
+      path: Plugins/AU/Sampler-Info.plist
+      properties:
+        CFBundleDisplayName: Soundiver Sampler
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # XcodeGen leaves it out of bundles.
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: BNDL
+        CFBundleSignature: "????"
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: mago.soundiver.sampler-preset
+            UTTypeDescription: Soundiver Sampler Preset
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [soundiverpreset]
+        AudioComponents:
+          - type: aumu
+            subtype: SdSm
+            manufacturer: Sndv
+            name: "Soundiver: Sampler"
+            description: Soundiver Sampler
+            version: 65536
+            factoryFunction: SDInstrumentFactory
+            tags: [Sampler]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOUNDIVER_BUNDLE_IDENTIFIER).Sampler.AU
+        PRODUCT_NAME: Soundiver Sampler
+        PRODUCT_MODULE_NAME: SoundiverSamplerAU
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) SD_BUNDLE=SamplerAU SD_VIEW_FACTORY=SDView_SamplerAU SD_IS_HOST=0 SD_HAS_EFFECT=0 SD_VERSION=$(MARKETING_VERSION)
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -DSD_BUNDLE=SamplerAU
+  SamplerVST3:
+    templates: [PluginVST3, PluginSampler]
+    info:
+      path: Plugins/VST3/Sampler-Info.plist
+      properties:
+        CFBundleDisplayName: Soundiver Sampler
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # XcodeGen leaves it out of bundles.
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: BNDL
+        CFBundleSignature: "????"
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: mago.soundiver.sampler-preset
+            UTTypeDescription: Soundiver Sampler Preset
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [soundiverpreset]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOUNDIVER_BUNDLE_IDENTIFIER).Sampler.VST3
+        PRODUCT_NAME: Soundiver Sampler
+        PRODUCT_MODULE_NAME: SoundiverSamplerVST3
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) SD_BUNDLE=SamplerVST3 SD_VIEW_FACTORY=SDView_SamplerVST3 SD_IS_HOST=0 SD_HAS_EFFECT=0 SD_VERSION=$(MARKETING_VERSION)
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -DSD_BUNDLE=SamplerVST3
+  SamplerAAX:
+    templates: [PluginAAX, PluginSampler]
+    info:
+      path: Plugins/AAX/Sampler-Info.plist
+      properties:
+        CFBundleDisplayName: Soundiver Sampler
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # XcodeGen leaves it out of bundles.
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: TDMw
+        CFBundleSignature: PTul
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: mago.soundiver.sampler-preset
+            UTTypeDescription: Soundiver Sampler Preset
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [soundiverpreset]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOUNDIVER_BUNDLE_IDENTIFIER).Sampler.AAX
+        PRODUCT_NAME: Soundiver Sampler
+        PRODUCT_MODULE_NAME: SoundiverSamplerAAX
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) SD_BUNDLE=SamplerAAX SD_VIEW_FACTORY=SDView_SamplerAAX SD_IS_HOST=0 SD_HAS_EFFECT=0 SD_VERSION=$(MARKETING_VERSION)
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -DSD_BUNDLE=SamplerAAX
+  HostAU:
+    templates: [PluginAU, PluginHost]
+    info:
+      path: Plugins/AU/Host-Info.plist
+      properties:
+        CFBundleDisplayName: Soundiver Host
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # XcodeGen leaves it out of bundles.
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: BNDL
+        CFBundleSignature: "????"
+        AudioComponents:
+          - type: aumu
+            subtype: SdHi
+            manufacturer: Sndv
+            name: "Soundiver: Host"
+            description: Soundiver Host
+            version: 65536
+            factoryFunction: SDInstrumentFactory
+            tags: [Sampler]
+          - type: aufx
+            subtype: SdHe
+            manufacturer: Sndv
+            name: "Soundiver: Host"
+            description: Soundiver Host
+            version: 65536
+            factoryFunction: SDEffectFactory
+            tags: [Effects]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOUNDIVER_BUNDLE_IDENTIFIER).Host.AU
+        PRODUCT_NAME: Soundiver Host
+        PRODUCT_MODULE_NAME: SoundiverHostAU
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) SD_BUNDLE=HostAU SD_VIEW_FACTORY=SDView_HostAU SD_IS_HOST=1 SD_HAS_EFFECT=1 SD_VERSION=$(MARKETING_VERSION)
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -DSD_BUNDLE=HostAU
+  HostVST3:
+    templates: [PluginVST3, PluginHost]
+    sources:
+      - path: Sources/Effects/VST3/VST3InterfaceIDs.cpp
+      - path: Vendor/VST3SDK/pluginterfaces/base/funknown.cpp
+      - path: Vendor/VST3SDK/pluginterfaces/base/coreiids.cpp
+    info:
+      path: Plugins/VST3/Host-Info.plist
+      properties:
+        CFBundleDisplayName: Soundiver Host
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # XcodeGen leaves it out of bundles.
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: BNDL
+        CFBundleSignature: "????"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOUNDIVER_BUNDLE_IDENTIFIER).Host.VST3
+        PRODUCT_NAME: Soundiver Host
+        PRODUCT_MODULE_NAME: SoundiverHostVST3
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) SD_BUNDLE=HostVST3 SD_VIEW_FACTORY=SDView_HostVST3 SD_IS_HOST=1 SD_HAS_EFFECT=1 SD_VERSION=$(MARKETING_VERSION)
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -DSD_BUNDLE=HostVST3
+  HostAAX:
+    templates: [PluginAAX, PluginHost]
+    info:
+      path: Plugins/AAX/Host-Info.plist
+      properties:
+        CFBundleDisplayName: Soundiver Host
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # XcodeGen leaves it out of bundles.
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: TDMw
+        CFBundleSignature: PTul
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SOUNDIVER_BUNDLE_IDENTIFIER).Host.AAX
+        PRODUCT_NAME: Soundiver Host
+        PRODUCT_MODULE_NAME: SoundiverHostAAX
+        GCC_PREPROCESSOR_DEFINITIONS: $(inherited) SD_BUNDLE=HostAAX SD_VIEW_FACTORY=SDView_HostAAX SD_IS_HOST=1 SD_HAS_EFFECT=1 SD_VERSION=$(MARKETING_VERSION)
+        OTHER_SWIFT_FLAGS: $(inherited) -Xcc -DSD_BUNDLE=HostAAX
+schemes:
+  # The six bundles, see Tools/build.sh.
+  Plugins:
+    build:
+      targets:
+        SamplerAU: all
+        SamplerVST3: all
+        SamplerAAX: all
+        HostAU: all
+        HostVST3: all
+        HostAAX: all
+  Soundiver:
+    build:
+      targets:
+        Soundiver: all
+        SoundiverTests: [test]
+    test:
+      targets: [SoundiverTests]
+      # The tests run inside the app: not on the real library, and not in the session open in Pro Tools, Live, REAPER, Premiere Pro or SoundCraft.
+      commandLineArguments:
+        "-ptslPort 31499": true
+        "-livePort 31498": true
+        "-reaperPort 31497": true
+        "-premierePort 31496": true
+        "-soundcraftPort 31495": true
+        "-libraryPath /private/tmp/SoundiverTests/Library.sqlite": true

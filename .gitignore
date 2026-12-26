@@ -1,0 +1,14 @@
+.DS_Store
+
+# macOS: what the build makes. The Xcode project and the Info.plist files come from macOS/project.yml.
+macOS/build/
+macOS/*.xcodeproj/
+macOS/Sources/Info.plist
+macOS/Plugins/*/*-Info.plist
+xcuserdata/
+
+# Your own code signing.
+macOS/Config/Local.xcconfig
+
+# Windows: what the build makes.
+Windows/build/
