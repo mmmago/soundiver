@@ -1,8 +1,18 @@
 import AVFoundation
 
-/// Where spotted WAV files are written for DAWs that reference files in place (Ableton Live, Logic Pro, REAPER).
+/// Where spotted WAV files are written for DAWs that reference files in place: all but Pro Tools. `SpottedFilesKeeper` looks after them.
 enum SpottedFiles {
-    static var folder: URL { URL.musicDirectory.appending(path: "Soundiver/Spotted", directoryHint: .isDirectory) }
+    static let standardFolder = URL.musicDirectory.appending(path: "Soundiver/Spotted", directoryHint: .isDirectory)
+    static let folderKey = "spottedFilesFolder"
+
+    static var folder: URL { folder(in: .standard) }
+
+    /// The one that was chosen, or the standard one while it isn't there: its disk isn't connected, or it was moved.
+    static func folder(in defaults: UserDefaults?, standard: URL = standardFolder) -> URL {
+        var isFolder: ObjCBool = false
+        guard let path = defaults?.string(forKey: folderKey), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return standard }
+        return URL(filePath: path, directoryHint: .isDirectory)
+    }
 
     /// "Rain.wav", or "Rain 2.wav" when there is one already: clips spotted before still refer to it.
     static func newFile(named name: String, in directory: URL = folder) -> URL {
@@ -13,6 +23,7 @@ enum SpottedFiles {
             url = directory.appending(path: "\(safe) \(number).wav")
             number += 1
         }
+        SpottedFilesJournal.current?.add(url)
         return url
     }
 

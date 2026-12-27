@@ -8,6 +8,7 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - More room at the top of the window to move it by, over the search field.
 - "Exclude from Database…", in the menu of a folder in the sidebar, leaves it out of its database. "Excluded Folders…", in the menu of the database, brings it back.
 - "Skip silence at the start", in Settings → Player, puts the playhead of a newly selected sound where it's first heard. ⇧Space plays from there whatever the setting.
+- Settings → Spot Settings shows the folder of the files sent to the DAWs and its size, and can use another one. The files can go to the Trash once a DAW is closed, for each DAW, or beyond a maximum size. They're all kept by default: the sessions use them.
 
 ## 1.0 - 2026-12-26
 

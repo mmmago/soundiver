@@ -24,17 +24,13 @@ struct SpotSettingsView: View {
                     }
                 } label: {
                     Text("Soundiver's control surface")
-                    Text("Live has no other way in: Soundiver puts a control surface in Live's User Library. Restart Live, then in its Settings, Link, Tempo & MIDI, choose “Soundiver” as a Control Surface, with Input and Output set to None. Sounds go to the selected track at the insert marker, unwarped, as WAV files kept in Music › Soundiver › Spotted: “Collect All and Save” copies them into the project.")
+                    Text("Live has no other way in: Soundiver puts a control surface in Live's User Library. Restart Live, then in its Settings, Link, Tempo & MIDI, choose “Soundiver” as a Control Surface, with Input and Output set to None. Sounds go to the selected track at the insert marker, unwarped, as WAV files in the folder of the spotted files, below: “Collect All and Save” copies them into the project.")
                 }
             } else if model.spotTarget == .logicPro {
                 LabeledContent {
-                    Button("Show Spotted Folder") {
-                        try? FileManager.default.createDirectory(at: SpottedFiles.folder, withIntermediateDirectories: true)
-                        NSWorkspace.shared.activateFileViewerSelecting([SpottedFiles.folder])
-                    }
                 } label: {
                     Text("Logic Pro")
-                    Text("Soundiver sends sounds through macOS Automation (allow Soundiver under System Settings › Privacy & Security › Automation › Logic Pro when asked). Sounds go to the selected track at the playhead or Marquee selection, at the project's sample rate, as WAV files kept in Music › Soundiver › Spotted.")
+                    Text("Soundiver sends sounds through macOS Automation (allow Soundiver under System Settings › Privacy & Security › Automation › Logic Pro when asked). Sounds go to the selected track at the playhead or Marquee selection, at the project's sample rate, as WAV files in the folder of the spotted files, below.")
                 }
             } else if model.spotTarget == .reaper {
                 LabeledContent {
@@ -44,7 +40,7 @@ struct SpotSettingsView: View {
                     }
                 } label: {
                     Text("Soundiver's REAPER extension")
-                    Text("Soundiver puts its extension in REAPER's UserPlugins folder. Restart REAPER once to load it. Sounds go to the selected tracks from the edit cursor on, spreading channels across tracks, as WAV files kept in Music › Soundiver › Spotted.")
+                    Text("Soundiver puts its extension in REAPER's UserPlugins folder. Restart REAPER once to load it. Sounds go to the selected tracks from the edit cursor on, spreading channels across tracks, as WAV files in the folder of the spotted files, below.")
                 }
             } else if model.spotTarget == .premierePro {
                 LabeledContent {
@@ -54,17 +50,13 @@ struct SpotSettingsView: View {
                     }
                 } label: {
                     Text("Soundiver's Premiere Pro extension")
-                    Text("Soundiver installs a CEP extension for Premiere Pro and enables unsigned CEP extensions. Restart Premiere Pro once to load it (or open Window › Extensions › Soundiver). Sounds import into a “Soundiver” bin and overwrite onto targeted audio tracks at the playhead, as WAV files kept in Music › Soundiver › Spotted.")
+                    Text("Soundiver installs a CEP extension for Premiere Pro and enables unsigned CEP extensions. Restart Premiere Pro once to load it (or open Window › Extensions › Soundiver). Sounds import into a “Soundiver” bin and overwrite onto targeted audio tracks at the playhead, as WAV files in the folder of the spotted files, below.")
                 }
             } else if model.spotTarget == .soundCraft {
                 LabeledContent {
-                    Button("Show Spotted Folder") {
-                        try? FileManager.default.createDirectory(at: SpottedFiles.folder, withIntermediateDirectories: true)
-                        NSWorkspace.shared.activateFileViewerSelecting([SpottedFiles.folder])
-                    }
                 } label: {
                     Text("SoundCraft")
-                    Text("Soundiver turns on SoundCraft's control port, only reachable from this Mac. SoundCraft reads it when it opens: if it's already open, restart it once, and after a restart of the Mac, open Soundiver first. Sounds go to the selected audio tracks from the edit cursor on, over what is there, spreading channels across tracks, as WAV files kept in Music › Soundiver › Spotted.")
+                    Text("Soundiver turns on SoundCraft's control port, only reachable from this Mac. SoundCraft reads it when it opens: if it's already open, restart it once, and after a restart of the Mac, open Soundiver first. Sounds go to the selected audio tracks from the edit cursor on, over what is there, spreading channels across tracks, as WAV files in the folder of the spotted files, below.")
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -97,6 +89,7 @@ struct SpotSettingsView: View {
                 Text("Warn when channels will be left out")
                 Text("When a sound has more channels than the selected tracks, only the first ones are spotted. Live's tracks are stereo.")
             }
+            SpottedFilesSection(target: model.spotTarget, keeper: model.spottedFiles)
         }
         .formStyle(.grouped)
     }

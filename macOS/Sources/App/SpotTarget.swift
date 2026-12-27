@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Where "Spot to" sends the sounds, chosen beside the button. Pro Tools by default.
 enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
@@ -26,6 +26,34 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         case .reaper: "on the selected tracks, from the edit cursor on"
         case .premierePro: "on the targeted audio tracks, from the playhead on"
         case .soundCraft: "on the selected tracks, from the edit cursor on"
+        }
+    }
+
+    /// Whether it plays the files where they are, in `SpottedFiles.folder`. Pro Tools copies them in the session.
+    var usesSpottedFiles: Bool { self != .proTools }
+
+    /// Premiere Pro's has its version at the end.
+    func isApp(_ bundleIdentifier: String) -> Bool {
+        switch self {
+        case .proTools: false
+        case .abletonLive: bundleIdentifier == LiveClient.bundleIdentifier
+        case .logicPro: bundleIdentifier == LogicClient.bundleIdentifier
+        case .reaper: bundleIdentifier == ReaperClient.bundleIdentifier
+        case .premierePro: bundleIdentifier.hasPrefix(PremiereClient.bundleIdentifierPrefix)
+        case .soundCraft: bundleIdentifier == SoundCraftClient.bundleIdentifier
+        }
+    }
+
+    @MainActor var isRunning: Bool { NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier.map(isApp) == true } }
+
+    /// How a session gets its own copy of the files it uses.
+    var copyAdvice: String {
+        switch self {
+        case .abletonLive: "In Live, “Collect All and Save” copies them in the project."
+        case .reaper: "In REAPER, “Save project as…” can copy all media in the project's folder."
+        case .logicPro: "Logic Pro copies audio files in the project when its Assets settings say so."
+        case .premierePro: "In Premiere Pro, the Project Manager collects the files of a project."
+        case .proTools, .soundCraft: ""
         }
     }
 

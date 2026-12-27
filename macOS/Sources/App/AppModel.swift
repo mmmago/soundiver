@@ -453,6 +453,7 @@ final class AppModel {
     }
     /// What to do in a DAW before it can take sounds (Ableton Live, Logic Pro, REAPER, Premiere Pro, SoundCraft).
     private(set) var spotSetup: SpotSetup?
+    let spottedFiles: SpottedFilesKeeper
     var isShowingSpotSetup = false
 
     var portionPlacement: PortionPlacement { didSet { UserDefaults.standard.set(portionPlacement.rawValue, forKey: "portionPlacement") } }
@@ -592,11 +593,12 @@ final class AppModel {
         player = PreviewPlayer(routing: routing, effects: effects)
         sampler = SamplerModel(routing: routing, defaults: library == nil ? .standard : nil)
         savesVolume = library == nil && UserDefaults.standard.string(forKey: "libraryPath") == nil
+        spottedFiles = SpottedFilesKeeper(list: savesVolume ? AppIdentity.supportFolder.appending(path: "Spotted Files.json") : nil, defaults: savesVolume ? .standard : nil)
         volume = UserDefaults.standard.double(forKey: "volume")
         autoplays = UserDefaults.standard.bool(forKey: "autoplays")
+        skipsSilence = UserDefaults.standard.bool(forKey: "skipsSilence")
         jumpSeconds = UserDefaults.standard.double(forKey: "jumpSeconds").clamped(Self.jumpLengths.lowerBound, Self.jumpLengths.upperBound)
         resetsClippingGain = UserDefaults.standard.bool(forKey: "resetsClippingGain")
-        skipsSilence = UserDefaults.standard.bool(forKey: "skipsSilence")
         warnsAboutChannels = UserDefaults.standard.bool(forKey: "warnsAboutChannels")
         spotsSoloedChannel = UserDefaults.standard.bool(forKey: "spotsSoloedChannel")
         autoDecodesMS = UserDefaults.standard.bool(forKey: "autoDecodesMS")
@@ -703,12 +705,6 @@ final class AppModel {
         panel.urls.forEach(addDatabase)
     }
 
-    func addDatabase(_ url: URL) {
-        let root = url.path(percentEncoded: false)
-        let path = root.count > 1 && root.hasSuffix("/") ? String(root.dropLast()) : root
-        do {
-            if let existing = databases.first(where: { $0.root == path }) {
-                scope = .database(existing.id)
     /// Folders and disks dropped on the sidebar. false when there are none among what is dropped.
     func addDatabases(_ urls: [URL]) -> Bool {
         let folders = Indexer.folders(among: urls)
@@ -716,6 +712,12 @@ final class AppModel {
         return !folders.isEmpty
     }
 
+    func addDatabase(_ url: URL) {
+        let root = url.path(percentEncoded: false)
+        let path = root.count > 1 && root.hasSuffix("/") ? String(root.dropLast()) : root
+        do {
+            if let existing = databases.first(where: { $0.root == path }) {
+                scope = .database(existing.id)
                 scan(existing.id)
                 return
             }
@@ -752,8 +754,6 @@ final class AppModel {
         }
     }
 
-    /// The databases that were never read to the end, or that have to be read again after an update of the app.
-    private func resumeScans() {
     /// Leaves a folder out of its database, also while it's being scanned: the scan then starts again without it.
     func exclude(_ folder: SoundFolder) {
         let id = folder.databaseID, task = scanTasks[id]
@@ -788,6 +788,8 @@ final class AppModel {
         }
     }
 
+    /// The databases that were never read to the end, or that have to be read again after an update of the app.
+    private func resumeScans() {
         for database in databases where database.indexed == nil && database.isConnected { scan(database.id) }
     }
 
@@ -1357,6 +1359,7 @@ final class AppModel {
         }
         player.stop()
         previewTask?.cancel()
+        onsetTask?.cancel()
         waveformTask?.cancel()
         file = newFile
         activeAudioURL = nil
@@ -1393,7 +1396,6 @@ final class AppModel {
         followedSolo = followed
         let row = newFile.flatMap { results.firstIndex(of: $0.id) }
         if let row, let selectedRow, row != selectedRow { isGoingUp = row < selectedRow }
-        onsetTask?.cancel()
         selectedRow = row ?? selectedRow
         if transcribesSolo, let followed, let sourceChannels {
             let map = settings.conversion.map(from: sourceChannels)
@@ -1452,6 +1454,33 @@ final class AppModel {
         }
     }
 
+    /// The sound just selected, from its start or from where it's first heard.
+    private func start(autoplays: Bool, skippingSilence: Bool) {
+        guard skippingSilence else {
+            if autoplays { play() }
+            return
+        }
+        goToOnset { [self] in
+            // The user was quicker.
+            guard cursor == 0, portions.isEmpty, !player.isPlaying else { return nil }
+            return autoplays
+        }
+    }
+
+    /// Finds where the sound shown is first heard, then puts the playhead there. `isWanted` is asked just before: nil leaves everything as it is, otherwise whether it plays.
+    private func goToOnset(_ isWanted: @escaping () -> Bool?) {
+        onsetTask?.cancel()
+        guard let url = activeAudioURL else { return }
+        let thumbnail = multiMono == nil ? file?.thumbnail : nil
+        onsetTask = Task {
+            let frame = (try? await SoundOnset.frame(in: url, thumbnail: thumbnail)) ?? 0
+            guard !Task.isCancelled, activeAudioURL == url, let plays = isWanted() else { return }
+            cursor = frame
+            window.waveform?.reveal(frame)
+            if plays { play() }
+        }
+    }
+
     /// Solos the channel alone (or stops soloing it when it's the only one), or with `adding` toggles it alongside the others.
     func toggleSolo(_ channel: Int, adding: Bool = false) {
         if adding {
@@ -1488,33 +1517,6 @@ final class AppModel {
               let soloChannel = settings.conversion.map(from: sourceChannels).onlySource(of: shownChannel) else { return nil }
         if let multiMono {
             guard multiMono.files.indices.contains(soloChannel), let file = multiMono.files[soloChannel] else { return nil }
-    /// The sound just selected, from its start or from where it's first heard.
-    private func start(autoplays: Bool, skippingSilence: Bool) {
-        guard skippingSilence else {
-            if autoplays { play() }
-            return
-        }
-        goToOnset { [self] in
-            // The user was quicker.
-            guard cursor == 0, portions.isEmpty, !player.isPlaying else { return nil }
-            return autoplays
-        }
-    }
-
-    /// Finds where the sound shown is first heard, then puts the playhead there. `isWanted` is asked just before: nil leaves everything as it is, otherwise whether it plays.
-    private func goToOnset(_ isWanted: @escaping () -> Bool?) {
-        onsetTask?.cancel()
-        guard let url = activeAudioURL else { return }
-        let thumbnail = multiMono == nil ? file?.thumbnail : nil
-        onsetTask = Task {
-            let frame = (try? await SoundOnset.frame(in: url, thumbnail: thumbnail)) ?? 0
-            guard !Task.isCancelled, activeAudioURL == url, let plays = isWanted() else { return }
-            cursor = frame
-            window.waveform?.reveal(frame)
-            if plays { play() }
-        }
-    }
-
             return TranscriptSource(url: file.url, channel: 0, fileID: file.id)
         }
         guard let file else { return nil }
@@ -1891,6 +1893,12 @@ final class AppModel {
         play()
     }
 
+    /// ⇧Space: plays from where the sound is first heard, or from the start of the selected portions, also while playing.
+    func playFromSound() {
+        guard portions.isEmpty else { return playFromStart() }
+        goToOnset { [self] in portions.isEmpty ? true : nil }
+    }
+
     func togglePlayback() {
         // With an arrow held: plays from there if it was stopped before, or else stops there.
         if player.isShuttling {
@@ -1926,12 +1934,6 @@ final class AppModel {
     }
 
     // MARK: Tape
-
-    /// ⇧Space: plays from where the sound is first heard, or from the start of the selected portions, also while playing.
-    func playFromSound() {
-        guard portions.isEmpty else { return playFromStart() }
-        goToOnset { [self] in portions.isEmpty ? true : nil }
-    }
 
     /// ← or → went down: the sound is wound like a tape until it's released, through the selected portions or else the whole sound.
     /// The other arrow pressed meanwhile turns it back. false without a sound.
@@ -2098,7 +2100,12 @@ final class AppModel {
                 }
                 let jobs = jobs(selected, group: group.flatMap { group in combined.map { (group, $0) } }, settings: settings, soloLabel: soloLabel,
                                      portions: portions, sampleRate: rate, placement: placement)
-                let tracks = try await target.spot(jobs) { [weak self] in await self?.spotAdvanced($0, of: jobs.count) }
+                let journal = SpottedFilesJournal()
+                // Also what was sent before an error: the session has it.
+                defer { spottedFiles.add(journal.urls, for: target) }
+                let tracks = try await SpottedFilesJournal.$current.withValue(journal) {
+                    try await target.spot(jobs) { [weak self] in await self?.spotAdvanced($0, of: jobs.count) }
+                }
                 let destination = tracks.isEmpty ? target.title : tracks.count == 1 ? "“\(tracks[0].name)”" : "\(tracks.count) tracks"
                 spotStatus = .done(jobs.count == 1 ? "Sent to \(destination)" : "\(jobs.count) \(portions.isEmpty ? "sounds" : "portions") sent to \(destination)")
             } catch {
