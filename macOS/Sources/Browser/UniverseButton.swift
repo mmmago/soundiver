@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// Right of the search field: shows the universe of the database in place of the list, and back.
-/// Lit when a sound is selected: its universe shows the sounds like it.
+/// Lit when a sound is selected: its universe shows the sounds like it. Only its background and outline are tinted: in the
+/// accent color, its label looked disabled.
 struct UniverseButton: View {
     let model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let isOn = model.universe.isShown
@@ -15,7 +17,7 @@ struct UniverseButton: View {
                 .overlay { label(isOn || isLit ? .semibold : .regular).fixedSize() }
                 .padding(.horizontal, 10)
                 .frame(height: SearchField.height)
-                .foregroundStyle(isOn ? AnyShapeStyle(.white) : isLit ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                .foregroundStyle(isOn || colorScheme == .dark ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 .background(isOn ? AnyShapeStyle(.tint) : isLit ? AnyShapeStyle(.tint.opacity(0.16)) : AnyShapeStyle(.quinary), in: .capsule)
                 .overlay {
                     Capsule().strokeBorder(isOn || isLit ? AnyShapeStyle(.tint.opacity(isOn ? 0 : 0.5)) : AnyShapeStyle(.separator))
