@@ -33,7 +33,7 @@ import SDPlatform
         needsLayout = true
         if autoresizesSubviews { resizeSubviews(withOldSize: former) }
         (superview as? NSClipView)?.documentResized()
-        for area in trackingAreas where !area.options.contains(.inVisibleRect) { _ = area; window?.trackingChanged(of: self); break }
+        if window != nil, trackingAreas.contains(where: { !$0.options.contains(.inVisibleRect) }) { updateTrackingAreas() }
         if postsFrameChangedNotifications { NotificationCenter.default.post(name: Self.frameDidChangeNotification, object: self) }
     }
     public var bounds: NSRect {
@@ -101,6 +101,7 @@ import SDPlatform
         if !trackingAreas.isEmpty { new?.trackingChanged(of: self) }
         for view in subviews { view.move(to: new) }
         viewDidMoveToWindow()
+        if new != nil { updateTrackingAreas() }
         needsDisplay = true
         needsLayout = true
     }
@@ -374,7 +375,8 @@ import SDPlatform
         effectiveAppearance.performAsCurrentDrawingAppearance { drawAll(into: context) }
         context.restoreGState()
     }
-    private func drawAll(into context: CGContext) {
+    /// All that is in it, for a picture of it.
+    func drawAll(into context: CGContext) {
         viewWillDraw()
         if !wantsUpdateLayer { draw(into: context) }
         for view in subviews where !view.isHidden { context.saveGState(); context.translateBy(x: view.topLeft.x, y: view.topLeft.y); view.drawAll(into: context); context.restoreGState() }
@@ -383,6 +385,7 @@ import SDPlatform
     // MARK: Mouse
 
     public private(set) var trackingAreas: [NSTrackingArea] = []
+    /// Asked for once it's in a window. Again only for those that don't follow its size: the others are looked for where it is when the mouse moves.
     open func updateTrackingAreas() {}
     public func addTrackingArea(_ area: NSTrackingArea) { trackingAreas.append(area); window?.trackingChanged(of: self) }
     public func removeTrackingArea(_ area: NSTrackingArea) { trackingAreas.removeAll { $0 === area }; window?.trackingChanged(of: self) }
@@ -417,6 +420,13 @@ import SDPlatform
     var draggedTypes: [NSPasteboard.PasteboardType] = []
     public func registerForDraggedTypes(_ types: [NSPasteboard.PasteboardType]) { draggedTypes = types }
     public func unregisterDraggedTypes() { draggedTypes = [] }
+    /// The one that takes files there, from the top left corner of the window's content: the one in front, also when the clicks go through it.
+    func dropView(at root: CGPoint) -> NSView? {
+        let isInside = bounds.contains(fromRoot(root))
+        guard !isHidden, isInside || !clipsToBounds else { return nil }
+        for view in subviews.reversed() { if let found = view.dropView(at: root) { return found } }
+        return isInside && !draggedTypes.isEmpty ? self : nil
+    }
     open func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { [] }
     open func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
     open func draggingExited(_ sender: (any NSDraggingInfo)?) {}

@@ -26,6 +26,9 @@ Three layers, all built by `Tools/build.ps1`:
 
 - Coordinates: up from the bottom in windows and AppKit views, as on the Mac; down from the top in `Platform`.
 - Keys: `NSEvent.keyCode` is the Mac's code of that place on the keyboard. Ctrl is `.command`, Alt `.option`, the Windows key `.control`.
+- `NSView.updateTrackingAreas` is only called as a view comes in a window, and again with its size for an area that isn't `.inVisibleRect`: the Mac's views make their areas there.
+- A `List` whose selection is a `Set` takes several lines (`ListBox.pressed`): Ctrl for one more or one less, ⇧ from the last one clicked without it.
+- Files dragged over a window go to the view in front that takes some (`NSView.dropView`), also when the clicks go through it.
 - Paths: `URL.path` has "/" ("/C:/…" or "C:/…"). `URL.shownPath` is what Windows writes, for users and for other apps. `String.withWide` gives a string to the platform layer.
 - A thread that uses COM calls `useCOM()` first.
 - `SOUNDIVER_SOFTWARE=1` draws with the processor, without the graphics driver: for virtual machines whose 3D driver doesn't work.
@@ -48,7 +51,7 @@ Three layers, all built by `Tools/build.ps1`:
 
 ## Spotting
 
-- An app is known by the beginning of its file's name ("Ableton Live 12 Suite.exe").
+- An app is known by the beginning of its file's name ("Ableton Live 12 Suite.exe", `String.isProgram`). Windows doesn't say when one is closed: once `NSWorkspace.didTerminateApplicationNotification` is asked for, the kit looks at the processes every 3 seconds.
 - REAPER: the same extension as on the Mac (`../macOS/ReaperPlugin/reaper_soundiver.cpp`), for x64 only: REAPER for ARM is ARM64EC and takes it too. Checked in REAPER 7.86 for ARM. Windows doesn't replace a DLL that is loaded: the former one is renamed.
 - Premiere Pro: the extension goes in `%APPDATA%\Adobe\CEP\extensions`, and `PlayerDebugMode` in the registry (HKCU\Software\Adobe\CSXS.N).
 
@@ -84,5 +87,6 @@ Three layers, all built by `Tools/build.ps1`:
 - They run in a folder of their own, `build\<processor>\tests\run`, with a copy of what comes with the app: nothing of theirs can get in an installer. As on the Mac, they have their own library and ports, but the real preferences of the app.
 - `Windows/Tests` has what they take from the Mac: `Lowpass.cpp`, a VST3 effect in place of Apple's low-pass Audio Unit; `TestTool.cpp`, in place of `/bin/cp` and the like for the pitch programs; `TestTools.swift`, which opens both and stands in for `sqlite3` and `say` (Parakeet's tests, once it's installed: Windows needs an English voice); `TestSockets.swift`, the sockets of the stand-ins for the DAWs.
 - What differs is in `adapt.py`: `TEST_RULES` for all of them, `ONLY_IN` for one file, with how many times it's there (it stops when the Mac's test has changed). `LEFT_OUT_TESTS` are those of what is only on the Mac (Logic Pro, Core MIDI's virtual sources, macOS's recognizer), or that look for a view of AppKit's that has another shape here (a button of an alert, the scroll view of a panel).
+- `SidebarClickTests.swift` and `SidebarDropTests.swift` are Windows' own, in place of those of the Mac that ask AppKit's lists, alerts and drags: they click where `NSWindow.frame(of:)` finds a text, and drop files with `NSWindow.drop`.
 - They run one after the other, in about a quarter of an hour: they share the keyboard and the front of the screen. Leave the mouse alone meanwhile.
 - A new test of the Mac runs here as it is, or fails: then it's the kit that is wrong, most of the time. Look there first.

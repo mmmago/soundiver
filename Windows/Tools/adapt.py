@@ -62,7 +62,7 @@ RULES = [
 
 
 # What the user reads.
-WORDS = [("Show in Finder", "Show in Explorer"), ("Move to Trash", "Move to Recycle Bin"), ("Move it to the Trash", "Move it to the Recycle Bin"),
+WORDS = [("Show in Finder", "Show in Explorer"), ("Move to Trash", "Move to Recycle Bin"), ("Move it to the Trash", "Move it to the Recycle Bin"), ("go to the Trash", "go to the Recycle Bin"),
          ("macOS Output", "Windows Output"), ("the macOS output", "the Windows output"), ("macOS sound settings", "Windows sound settings"),
          ("goes through Apple Time Pitch", "goes through the built-in engine"), ("Apple Time Pitch", "Built-in"), ("this Mac", "this PC"), ("the Mac", "the PC")]
 
@@ -74,7 +74,15 @@ ONLY_IN = {
     "Sampler/SamplerPitchBlock.swift": [("Spacer(minLength: 4)", "Spacer(minLength: 2)", 2)],
     "App/KeyAction.swift": [(", .control)", ", .option)", 5)],
     "App/KeyShortcut.swift": [("isDisjoint(with: [.command, .control])", "isDisjoint(with: [.command, .option, .control])", 1)],
-    "App/SpotTarget.swift": [("    var id: Self { self }", "    static let allCases: [Self] = [.proTools, .abletonLive, .reaper, .soundCraft, .premierePro]; var id: Self { self }", 1)],
+    "App/SpotTarget.swift": [("    var id: Self { self }", "    static let allCases: [Self] = [.proTools, .abletonLive, .reaper, .soundCraft, .premierePro]; var id: Self { self }", 1),
+                                 # By the beginning of their file's name too.
+                                 ("bundleIdentifier == LogicClient.bundleIdentifier", "false", 1), ("bundleIdentifier == LiveClient.bundleIdentifier", "bundleIdentifier.isProgram(LiveClient.bundleIdentifier)", 1),
+                                 ("bundleIdentifier == ReaperClient.bundleIdentifier", "bundleIdentifier.isProgram(ReaperClient.bundleIdentifier)", 1), ("bundleIdentifier == SoundCraftClient.bundleIdentifier", "bundleIdentifier.isProgram(SoundCraftClient.bundleIdentifier)", 1),
+                                 ("bundleIdentifier.hasPrefix(PremiereClient.bundleIdentifierPrefix)", "bundleIdentifier.isProgram(PremiereClient.bundleIdentifierPrefix)", 1)],
+    "Settings/SpottedFilesSection.swift": [("(keeper.folder.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath", "keeper.folder.shownPath.trimmingCharacters(in: [\"\\\\\"])", 1)],
+    "Browser/ExcludedFoldersSheet.swift": [("Text(path)", "Text(path.replacing(\"/\", with: \"\\\\\"))", 1), (".help(path)", ".help(path.replacing(\"/\", with: \"\\\\\"))", 1)],
+    # The window's own space goes up, its content's down.
+    "Browser/WindowDragHandleNSView.swift": [("frame?.hitTest(event.locationInWindow)", "window.view(at: event.locationInWindow)", 1), ("        let frame = window.contentView?.superview ?? window.contentView\n", "\n", 1)],
     "Editor/ResettableNSSlider.swift": [("flags.contains(.control)", "flags.contains(.shift)", 1)],
     "Editor/FileInfoBar.swift": [(".path(percentEncoded: false)", ".shownPath", 2), (".help(file.path)", ".help(file.url.shownPath)", 1)],
     "Browser/DatabaseLabel.swift": [("isConnected ? database.root : \"\\(database.root) (not connected)\"", "URL(filePath: database.root).shownPath + (isConnected ? \"\" : \" (not connected)\")", 1)],
@@ -108,6 +116,9 @@ ONLY_IN = {
         try say.run()
         say.waitUntilExit()
 """, "        try TestTools.say(text, voice: voice, to: url, rate: rate)\n" + "\n" * 4, 1)],
+    "SpottedFilesTests.swift": [('isApp("com.adobe.PremierePro.26")', 'isApp("Adobe Premiere Pro.exe")', 1), ('isApp("com.cockos.reaper")', 'isApp("REAPER.exe")', 1), ('isApp("com.ableton.live")', 'isApp("Ableton Live 12 Suite.exe")', 1),
+                                # Foundation doesn't have it there.
+                                ("_ = try FileManager.default.replaceItemAt(url, withItemAt: other, options: .usingNewMetadataOnly)", "try FileManager.default.removeItem(at: url); try FileManager.default.moveItem(at: other, to: url)", 1)],
     "SamplerRecorderTests.swift": [("@Test func pictureIsOneWaveform()", "@MainActor @Test func pictureIsOneWaveform()", 1)],
     "SamplerSurroundTests.swift": [("window.occlusionState.contains(.visible)", "window.isVisible", 1),
                                     # Not optimized, and without a graphics card in a virtual machine.
@@ -169,7 +180,7 @@ ONLY_IN = {
     "Effects/ScannerProcess.swift": [("Bundle.soundiver.url(forAuxiliaryExecutable: \"PluginScanner\")", "Bundle.tool(\"PluginScanner\")", 1)],
     # Parakeet is all there is to transcribe. Its libraries are the same: `Platform/Speech.cpp` takes the paths as Windows writes them.
     "Browser/TranscriptControl.swift": [("The language and the tracks are in", "The tracks are chosen in", 1)],
-    "Browser/DatabaseRow.swift": [("transcribed again, in another language for instance, from the start.", "transcribed again, from the start.", 1)],
+    "Browser/SidebarDialogs.swift": [("transcribed again, in another language for instance, from the start.", "transcribed again, from the start.", 1)],
     "Transcription/TranscriptionEngine.swift": [("if #available(macOS 26, *) { allCases } else { [.parakeet] }", "[.parakeet]", 1)],
     "Settings/ParakeetSection.swift": [('(TranscriptionEngine.available.contains(.macOS) ? "" : " From macOS 26, macOS can also transcribe by itself.")', '""', 1)],
     "Transcription/Parakeet.swift": [("import Foundation", "import Foundation\nimport SDPlatform", 1), ("free(text)", "sd_free(text)", 1),
@@ -184,7 +195,9 @@ ONLY_IN = {
 # Tests of what is only on the Mac: suites, or one test.
 LEFT_OUT_TESTS = {"clickOffersTheLastMinute", "panelOpensOnTheScreen", "LogicProTests", "midiKeyboardPlays", "otherFormats", "transcribesDutch", "transcribesOneChannel", "transcribesADatabase",
                   "usesDictationForLanguagesTheTranscriberLacks", "databasesOpenOnTheirFolders", "crossedDiskLinesUpWithTheDisk", "ColorSettingRowTests",
-                  "drawsTheSettings", "checksThePackageBeforeItIsInstalled", "drawsTheSheet"}
+                  "drawsTheSettings", "checksThePackageBeforeItIsInstalled", "drawsTheSheet",
+                  # See SidebarClickTests.swift in Windows/Tests.
+                  "dontWarnMeAgain", "excludedFoldersOpenOnce", "sidebarTakesSeveralFolders", "sheetPicture"}
 
 # What the others take from the Mac: see Windows/Tests/TestTools.swift.
 TEST_RULES = [

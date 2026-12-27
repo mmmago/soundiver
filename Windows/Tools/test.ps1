@@ -14,6 +14,8 @@ function Compile([string]$name, [string]$sources, [string[]]$more) {
     New-Item -ItemType Directory -Force "$work\$name" | Out-Null
     $files = @(Get-Swift $sources); $map = @{ "" = @{ "swift-dependencies" = "$work/$name/master.swiftdeps" -replace '\\', '/' } }
     foreach ($file in $files) { $one = "$work/$name/$(($file.Substring($sources.Length + 1) -replace '[/\\]', '_') -replace '\.swift$')" -replace '\\', '/'; $map[$file] = @{ object = "$one.obj"; "swift-dependencies" = "$one.swiftdeps" } }
+    # Those of the sources that are gone would be linked too.
+    $names = @($files | ForEach-Object { [IO.Path]::GetFileName($map[$_].object) }); Get-ChildItem "$work\$name\*.obj" | Where-Object { $_.Name -notin $names } | Remove-Item
     [IO.File]::WriteAllText("$work\$name.json", ($map | ConvertTo-Json -Depth 4)); Write-Lines "$work\$name.rsp" $files
     swiftc -target $target -swift-version 6 -parse-as-library -Onone -enable-batch-mode -j $Jobs -incremental -output-file-map "$work\$name.json" -module-name $name -I $build -I "$windows\Platform\include" -default-isolation nonisolated @more -c "@$work\$name.rsp"
     if ($LASTEXITCODE) { Stop-Build "$name doesn't compile." }

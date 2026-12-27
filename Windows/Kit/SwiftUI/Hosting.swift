@@ -133,6 +133,11 @@ final class RootBox: Box {
         super.renderContent(in: context)
         effectiveAppearance.performAsCurrentDrawingAppearance { root.paintPlaced(in: context) }
     }
+    override func drawAll(into context: CGContext) {
+        layoutSubtreeIfNeeded()
+        effectiveAppearance.performAsCurrentDrawingAppearance { root.paintPlaced(in: context) }
+        for view in subviews where !view.isHidden && !views.values.contains(where: { $0.view === view }) { context.saveGState(); context.translateBy(x: view.topLeft.x, y: view.topLeft.y); view.drawAll(into: context); context.restoreGState() }
+    }
     /// They're painted with the boxes they're in.
     override func renderSubviews(in context: CGContext) { for view in subviews where !views.values.contains(where: { $0.view === view }) { view.renderPlaced(in: context) } }
 

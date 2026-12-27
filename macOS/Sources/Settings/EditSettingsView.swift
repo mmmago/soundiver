@@ -74,10 +74,12 @@ struct EditSettingsView: View {
                 }
                 .disabled(!model.usesPitchProgram)
             }
-            Section("Effects") {
-                Toggle(isOn: Bindable(model.effectCatalog).hidesDuplicates) {
-                    Text("Hide duplicate plug-ins")
-                    Text("In “All”, an effect installed both as VST3 and as Audio Unit is only shown as VST3. The Audio Unit is still in “AU”, and at the top of the list when it's pinned.")
+            if EffectPlugin.Format.offered.count > 1 {
+                Section("Effects") {
+                    Toggle(isOn: Bindable(model.effectCatalog).hidesDuplicates) {
+                        Text("Hide duplicate plug-ins")
+                        Text("In “All”, an effect installed both as VST3 and as Audio Unit is only shown as VST3. The Audio Unit is still in “AU”, and at the top of the list when it's pinned.")
+                    }
                 }
             }
             Section("Warnings") {

@@ -229,7 +229,8 @@ struct AlertView<A: View, M: View>: View {
             Image(nsImage: NSApp.applicationIconImage ?? NSImage(size: .zero)).resizable().frame(width: 52, height: 52)
             title.font(.system(size: 13, weight: .bold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             message.font(.system(size: 11)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            if let suppression { Toggle(isOn: suppression.isOn) { suppression.title }.font(.system(size: 11)) }
+            // The box to tick is a button too: that one doesn't close the dialog.
+            if let suppression { Toggle(isOn: suppression.isOn) { suppression.title }.font(.system(size: 11)).environment(\.closing, nil) }
             Actions(inside: AlertActions(actions: actions, isConfirmation: isConfirmation), needsCancel: isConfirmation).padding(.top, 4)
         }
         .frame(width: 260)
@@ -257,6 +258,7 @@ extension View {
     @_disfavoredOverload public func alert<S: StringProtocol, A: View>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A) -> some View { Alerted(content: self, title: Text(title), isPresented: isPresented, actions: actions(), message: EmptyView(), isConfirmation: false) }
     @_disfavoredOverload public func alert<S: StringProtocol, A: View, M: View>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { Alerted(content: self, title: Text(title), isPresented: isPresented, actions: actions(), message: message(), isConfirmation: false) }
     public func alert<T, A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { Alerted(content: self, title: Text(title), isPresented: isPresented, actions: data.map(actions), message: data.map(message), isConfirmation: false) }
+    public func alert<T, A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: (T) -> A) -> some View { alert(title, isPresented: isPresented, presenting: data, actions: actions) { _ in EmptyView() } }
     @_disfavoredOverload public func alert<S: StringProtocol, T, A: View, M: View>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { Alerted(content: self, title: Text(title), isPresented: isPresented, actions: data.map(actions), message: data.map(message), isConfirmation: false) }
 
     public func confirmationDialog<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: () -> A) -> some View { Alerted(content: self, title: Text(title), isPresented: isPresented, actions: actions(), message: EmptyView(), isConfirmation: true) }

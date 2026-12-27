@@ -13,13 +13,32 @@ public final class NSRunningApplication: Sendable {
     public var bundleIdentifier: String? { executableName }
     public var localizedName: String? { (executableName as NSString).deletingPathExtension }
     @discardableResult public func activate(options: Any? = nil) -> Bool { executableName.withWide { sd_activate_app($0) } }
-    public static func runningApplications(withBundleIdentifier identifier: String) -> [NSRunningApplication] { NSWorkspace.shared.runningApplications.filter { $0.executableName.lowercased().hasPrefix(identifier.lowercased()) } }
+    public static func runningApplications(withBundleIdentifier identifier: String) -> [NSRunningApplication] { NSWorkspace.shared.runningApplications.filter { $0.executableName.isProgram(identifier) } }
+}
+extension String {
+    /// Whether it's the name of that program's file, given by its beginning, whatever the case.
+    public func isProgram(_ beginning: String) -> Bool { lowercased().hasPrefix(beginning.lowercased()) }
 }
 
 public final class NSWorkspace: @unchecked Sendable {
     public static let shared = NSWorkspace()
     public static let didMountNotification = Notification.Name("NSWorkspaceDidMount"), didUnmountNotification = Notification.Name("NSWorkspaceDidUnmount"), didRenameVolumeNotification = Notification.Name("NSWorkspaceDidRenameVolume")
+    /// Once the last one of that name is closed. Windows doesn't say it: they're looked at every few seconds, from when somebody first asks for this name.
+    public static let didTerminateApplicationNotification = { watchApps(); return Notification.Name("NSWorkspaceDidTerminateApplication") }()
+    public static let applicationUserInfoKey = "NSWorkspaceApplicationKey"
     public let notificationCenter = NotificationCenter()
+    private static func watchApps() {
+        Task.detached(priority: .utility) {
+            func names() -> Set<String> { Set(shared.runningApplications.map(\.executableName)) }
+            var known = names()
+            while true {
+                try? await Task.sleep(for: .seconds(3))
+                let now = names()
+                for name in known.subtracting(now) { shared.notificationCenter.post(name: didTerminateApplicationNotification, object: nil, userInfo: [applicationUserInfoKey: NSRunningApplication(name)]) }
+                known = now
+            }
+        }
+    }
     public var runningApplications: [NSRunningApplication] { (String(taking: sd_running_apps()) ?? "").split(separator: "\n").map { NSRunningApplication(String($0)) } }
     @discardableResult public func open(_ url: URL) -> Bool { (url.isFileURL ? url.windowsPath : url.absoluteString).withWide { sd_open($0) }; return true }
     public func activateFileViewerSelecting(_ urls: [URL]) {
@@ -87,7 +106,7 @@ final class DroppedFiles: NSDraggingInfo {
     let draggingLocation: NSPoint
     let draggingPasteboard = NSPasteboard()
     let draggingSource: Any? = nil
-    init(location: NSPoint, text: String) { draggingLocation = location; draggingPasteboard.urls = text.split(separator: "\n").map { URL(filePath: String($0)) } }
+    init(location: NSPoint, files: [URL]) { draggingLocation = location; draggingPasteboard.urls = files }
 }
 
 @MainActor public final class NSDraggingItem {

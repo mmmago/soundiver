@@ -34,7 +34,7 @@ final class PressRecognizer: Recognizer {
     private func follow(_ p: CGPoint) { let now = box.map { $0.bounds.insetBy(dx: -4, dy: -4).contains($0.fromHost(p)) } ?? false; if now != isIn { isIn = now; changed(now) } }
     override func down(_ p: CGPoint, _ event: NSEvent) -> Bool { follow(p); return true }
     override func moved(_ p: CGPoint, _ event: NSEvent) -> Bool { follow(p); return true }
-    override func up(_ p: CGPoint, _ event: NSEvent) -> Bool { let fires = isIn; cancel(); if fires { action() }; return true }
+    override func up(_ p: CGPoint, _ event: NSEvent) -> Bool { follow(p); let fires = isIn; cancel(); if fires { action() }; return true }
     override func cancel() { if isIn { isIn = false; changed(false) } }
 }
 /// All that a control draws by itself and follows: sliders, the thumb of a list…

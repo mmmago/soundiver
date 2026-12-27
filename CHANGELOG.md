@@ -6,10 +6,12 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Folders and disks can be dropped on the sidebar to add them. "Add Database…", New Tab, Transcript and Universe no longer look disabled.
 - The window can be moved by its search field while it's empty, and by the buttons next to it: hold one and drag.
-- "Exclude from Database…", in the menu of a folder in the sidebar, leaves it out of its database, or all those selected with ⌘ or ⇧. "Excluded Folders…", in the menu of the database, brings it back.
+- "Exclude from Database…", in the menu of a folder in the sidebar, leaves it out of its database, or all those selected with ⌘ or ⇧ (Ctrl or ⇧ on Windows). "Excluded Folders…", in the menu of the database, brings it back.
 - "Skip silence at the start", in Settings → Player, puts the playhead of a newly selected sound where it's first heard. ⇧Space plays from there whatever the setting.
-- Settings → Spot Settings shows the folder of the files sent to the DAWs and its size, and can use another one. The files can go to the Trash once a DAW is closed, for each DAW, or beyond a maximum size. They're all kept by default: the sessions use them.
-- "+ FX" opens on "All", without the Audio Units that are also installed as VST3. "Hide duplicate plug-ins", in Settings → Edit, shows them again.
+- Settings → Spot Settings shows the folder of the files sent to the DAWs and its size, and can use another one. The files can go to the Trash (the Recycle Bin on Windows) once a DAW is closed, for each DAW, or beyond a maximum size. They're all kept by default: the sessions use them.
+- On macOS, "+ FX" opens on "All", without the Audio Units that are also installed as VST3. "Hide duplicate plug-ins", in Settings → Edit, shows them again.
+- On Windows, ticking "Don't warn me again" closed the dialog at once.
+- On Windows, what the keys held over a control or the waveform would change is shown before the click.
 - "Don't warn me again", when a database is removed, is about that dialog: it turned off the warning about the channels that don't fit instead. Settings → Edit brings the warning back.
 
 ## 1.0 - 2026-12-26

@@ -45,6 +45,7 @@ extension NSWindowDelegate {
     public enum TitleVisibility: Sendable { case visible, hidden }
     public nonisolated static let didBecomeKeyNotification = Notification.Name("NSWindowDidBecomeKey"), didResignKeyNotification = Notification.Name("NSWindowDidResignKey")
     public nonisolated static let willCloseNotification = Notification.Name("NSWindowWillClose"), didResizeNotification = Notification.Name("NSWindowDidResize"), didChangeOcclusionStateNotification = Notification.Name("NSWindowDidChangeOcclusionState")
+    public nonisolated static let willBeginSheetNotification = Notification.Name("NSWindowWillBeginSheet")
 
     /// Its kind for `sd_window_create`.
     public enum Kind: Int32, Sendable { case window, menu, popover, dialog, inside }
@@ -72,6 +73,7 @@ extension NSWindowDelegate {
     public var effectiveAppearance: NSAppearance { appearance ?? NSApp.effectiveAppearance }
     /// Follows the mouse until its button is released, as by its title.
     func moveWithMouse() { if isMovable { sd_window_drag(sd) } }
+    public func performDrag(with event: NSEvent) { moveWithMouse() }
     open var isVisible: Bool { sd != nil && sd_window_is_visible(sd) }
     /// Seen on the screen: neither hidden nor minimized.
     var isShown: Bool { isVisible && !sd_window_is_minimized(sd) }
@@ -206,6 +208,7 @@ extension NSWindowDelegate {
 
     /// Over it, which waits.
     func show(sheet: NSWindow) {
+        NotificationCenter.default.post(name: Self.willBeginSheetNotification, object: self)
         attachedSheet = sheet
         sheet.sheetParent = self
         let mine = CGRect(sd_window_frame(sd)), size = sd_window_frame(sheet.sd)
@@ -381,10 +384,22 @@ extension NSWindowDelegate {
     public func invalidateCursorRects(for view: NSView) { cursorChanged = true }
     private var cursorChanged = false
 
+    /// What a click there is for. From the bottom of the content, as macOS's: the root's own space may go down.
+    public func view(at place: NSPoint) -> NSView? { contentView.flatMap { $0.hitTest($0.superview == nil ? $0.fromRoot(CGPoint(x: place.x, y: $0.frame.height - place.y)) : place) } }
+    /// Where what says this and nothing else is, for the tests, which click there. From the bottom too.
+    public func frame(of words: String) -> NSRect? {
+        layoutIfNeeded()
+        for host in hosts.values.compactMap(\.view) {
+            guard let box = host.root.first(where: { $0.isShown && $0.words == words }) else { continue }
+            return host.convert(box.frameInHost, to: nil)
+        }
+        return nil
+    }
+    /// The next of these events, once it comes.
+    public func nextEvent(matching mask: NSEvent.EventTypeMask) -> NSEvent? { NSApp.nextEvent(matching: mask, until: .distantFuture, inMode: .eventTracking, dequeue: true) }
+
     open func sendEvent(_ event: NSEvent) {
-        let content = contentView
-        // From the bottom of the content, as macOS's: the root's own space may go down.
-        func target() -> NSView? { content.flatMap { $0.hitTest($0.superview == nil ? $0.fromRoot(CGPoint(x: event.locationInWindow.x, y: $0.frame.height - event.locationInWindow.y)) : event.locationInWindow) } }
+        func target() -> NSView? { view(at: event.locationInWindow) }
         switch event.type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             Tooltip.silence()
@@ -527,7 +542,8 @@ extension NSWindowDelegate {
         case SDEventAppDeactivate: NSApp.setActive(false)
         case SDEventAppearance: NSApp.appearanceChanged()
         case SDEventDrives: NSWorkspace.shared.drivesChanged()
-        case SDEventDragOver, SDEventDragLeave, SDEventDrop: return drag(e, at: place)
+        case SDEventDragOver, SDEventDragLeave, SDEventDrop:
+            return drag(SDEventKind(e.kind), (e.text.map { String(decodingCString: $0, as: UTF16.self) } ?? "").split(separator: "\n").map { URL(filePath: String($0)) }, at: place)
         default: return false
         }
         return true
@@ -540,14 +556,19 @@ extension NSWindowDelegate {
     // MARK: Files dragged over it
 
     private weak var dropped: NSView?
-    private func drag(_ e: SDEvent, at place: CGPoint) -> Bool {
-        let info = DroppedFiles(location: place, text: e.text.map { String(decodingCString: $0, as: UTF16.self) } ?? "")
-        if SDEventKind(e.kind) == SDEventDragLeave { dropped?.draggingExited(info); dropped = nil; return true }
-        let root = CGPoint(x: place.x, y: (contentView?.frame.height ?? 0) - place.y)
-        let view = contentView.flatMap { $0.hitTest($0.fromRoot(root)) }.flatMap { sequence(first: $0, next: \.superview).first { !$0.draggedTypes.isEmpty } }
+    /// As if they came from Windows, for the tests. Whether they were taken.
+    public func drop(_ files: [URL], at place: NSPoint) -> Bool {
+        if drag(SDEventDragOver, files, at: place) { return drag(SDEventDrop, files, at: place) }
+        _ = drag(SDEventDragLeave, files, at: place)
+        return false
+    }
+    private func drag(_ kind: SDEventKind, _ files: [URL], at place: CGPoint) -> Bool {
+        let info = DroppedFiles(location: place, files: files)
+        if kind == SDEventDragLeave { dropped?.draggingExited(info); dropped = nil; return true }
+        let view = contentView?.dropView(at: CGPoint(x: place.x, y: (contentView?.frame.height ?? 0) - place.y))
         var operation = NSDragOperation()
         if view !== dropped { dropped?.draggingExited(info); dropped = view; operation = view?.draggingEntered(info) ?? [] } else { operation = view?.draggingUpdated(info) ?? [] }
-        guard SDEventKind(e.kind) == SDEventDrop else { return !operation.isEmpty }
+        guard kind == SDEventDrop else { return !operation.isEmpty }
         defer { view?.draggingEnded(info); dropped = nil }
         guard let view, !operation.isEmpty, view.prepareForDragOperation(info) else { return false }
         return view.performDragOperation(info)

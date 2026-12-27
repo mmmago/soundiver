@@ -355,8 +355,10 @@ final class ListKeys: NSTableView {
     }
 }
 final class ListBox: ScrollBox {
-    var isChosen: ((AnyHashable) -> Bool)?, choose: ((AnyHashable) -> Void)?, mode = RowMode.plain, showsBackground = true, tint: Fill?
+    var isChosen: ((AnyHashable) -> Bool)?, choose: (([AnyHashable]) -> Void)?, takesSeveral = false, mode = RowMode.plain, showsBackground = true, tint: Fill?
     let keys = ListKeys(frame: .zero)
+    /// Where a ⇧-click starts from: the last line clicked without it.
+    private var anchor: AnyHashable?
     private var moving: (row: Box, place: ForEachPlace, y: CGFloat, grip: CGFloat, to: Int)?
     override init(_ host: HostView) { super.init(host); keys.list = self; host.addSubview(keys) }
     override func removed() { super.removed(); keys.removeFromSuperview() }
@@ -406,8 +408,18 @@ final class ListBox: ScrollBox {
         guard own.isEmpty, let row = row(at: p) else { return own }
         return [RowRecognizer(self, row.box)]
     }
-    fileprivate func pressed(_ row: Box) {
-        if choose != nil, let tag = row.deepTrait(\.tag) { choose?(tag); host.window?.makeFirstResponder(keys) }
+    /// Alone, or where the list takes several: one more or one less with Ctrl, up to there with ⇧, and both to add those up to there.
+    fileprivate func pressed(_ row: Box, _ flags: NSEvent.ModifierFlags) {
+        guard let choose, let tag = row.deepTrait(\.tag) else { return }
+        let all = rowsBox?.everyRow().compactMap { $0.box.deepTrait(\.tag) } ?? [], chosen = all.filter { isChosen?($0) == true }
+        if takesSeveral, flags.contains(.shift), let to = all.firstIndex(of: tag), let from = (anchor.flatMap(all.firstIndex) ?? all.firstIndex { isChosen?($0) == true }) {
+            let range = Array(all[min(from, to)...max(from, to)])
+            choose(flags.contains(.command) ? chosen + range.filter { !chosen.contains($0) } : range)
+        } else {
+            anchor = tag
+            choose(!takesSeveral || !flags.contains(.command) ? [tag] : chosen.contains(tag) ? chosen.filter { $0 != tag } : chosen + [tag])
+        }
+        host.window?.makeFirstResponder(keys)
     }
     fileprivate func drag(_ row: Box, from start: CGPoint, to p: CGPoint) -> Bool {
         guard let place = row.moved, let all = rowsBox?.everyRow(), let frame = all.first(where: { $0.box === row })?.frame else { return false }
@@ -422,8 +434,9 @@ final class ListBox: ScrollBox {
     /// Up and down.
     func step(_ by: Int) -> Bool {
         guard let choose, let all = rowsBox?.everyRow().filter({ $0.box.deepTrait(\.tag) != nil }), !all.isEmpty else { return false }
-        let now = all.firstIndex { isOn($0.box) }, next = min(all.count - 1, max(0, now.map { $0 + by } ?? 0))
-        choose(all[next].box.deepTrait(\.tag)!)
+        let now = by < 0 ? all.firstIndex { isOn($0.box) } : all.lastIndex { isOn($0.box) }, next = min(all.count - 1, max(0, now.map { $0 + by } ?? 0)), tag = all[next].box.deepTrait(\.tag)!
+        anchor = tag
+        choose([tag])
         reveal(all[next].frame)
         return true
     }
@@ -434,7 +447,7 @@ private final class RowRecognizer: Recognizer {
     private var start = CGPoint.zero, isDragging = false
     private var list: ListBox? { box as? ListBox }
     init(_ list: ListBox, _ row: Box) { self.row = row; super.init(list); isSimultaneous = true }
-    override func down(_ p: CGPoint, _ event: NSEvent) -> Bool { start = p; if let row { list?.pressed(row) }; return false }
+    override func down(_ p: CGPoint, _ event: NSEvent) -> Bool { start = p; if let row { list?.pressed(row, event.modifierFlags) }; return false }
     override func moved(_ p: CGPoint, _ event: NSEvent) -> Bool {
         guard isDragging || hypot(p.x - start.x, p.y - start.y) > 5, let row else { return false }
         isDragging = list?.drag(row, from: start, to: p) ?? false
@@ -453,23 +466,33 @@ struct ListRows<Inside: View>: ContainerView {
     func update(_ box: RowsBox, _ env: EnvironmentValues) { box.mode = mode }
 }
 struct ListView<Inside: View>: ContainerView {
-    let inside: Inside, mode: RowMode, isChosen: ((AnyHashable) -> Bool)?, choose: ((AnyHashable) -> Void)?
+    let inside: Inside, mode: RowMode, isChosen: ((AnyHashable) -> Bool)?, choose: (([AnyHashable]) -> Void)?, takesSeveral: Bool
     func makeBox(_ host: HostView) -> ListBox { ListBox(host) }
-    func update(_ box: ListBox, _ env: EnvironmentValues) { box.isChosen = isChosen; box.choose = choose; box.mode = mode; box.showsBackground = env.showsScrollBackground; box.showsThumbs = env.showsIndicators; box.tint = env.tint; box.tellRows(); box.repaint() }
+    func update(_ box: ListBox, _ env: EnvironmentValues) { box.isChosen = isChosen; box.choose = choose; box.takesSeveral = takesSeveral; box.mode = mode; box.showsBackground = env.showsScrollBackground; box.showsThumbs = env.showsIndicators; box.tint = env.tint; box.tellRows(); box.repaint() }
 }
 public struct List<Selection: Hashable, Content: View>: View {
     let selection: Binding<Selection>?, content: Content
+    /// Whether a line is in what is chosen, and what is chosen with these ones.
+    private var isIn: (Selection, AnyHashable) -> Bool = { ($1.base as? Selection) == $0 }, made: ([AnyHashable]) -> Selection? = { $0.first?.base as? Selection }, takesSeveral = false
     @Environment(\.listStyle) private var style
     private var rows: some View { ListRows(inside: content, mode: style.mode).padding(.vertical, style.mode == .sidebar ? 8 : 4).environment(\.rowMode, style.mode).environment(\.isForm, false) }
     public var body: some View {
         // Read here, so that the list is told when it changes.
-        let now = selection?.wrappedValue, selection = selection
-        ListView(inside: rows, mode: style.mode, isChosen: now.map { now in { ($0.base as? Selection) == now } }, choose: selection.map { selection in { if let new = $0.base as? Selection { selection.wrappedValue = new } } })
+        let now = selection?.wrappedValue, selection = selection, isIn = isIn, made = made
+        ListView(inside: rows, mode: style.mode, isChosen: now.map { now in { isIn(now, $0) } }, choose: selection.map { selection in { if let new = made($0) { selection.wrappedValue = new } } }, takesSeveral: takesSeveral)
     }
 }
 extension List {
     public init<V: Hashable>(selection: Binding<V?>, @ViewBuilder content: () -> Content) where Selection == V? { self.selection = selection; self.content = content() }
-    public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.selection = selection; self.content = content() }
+    public init<V: Hashable>(selection: Binding<Set<V>>, @ViewBuilder content: () -> Content) where Selection == Set<V> {
+        self.selection = selection
+        self.content = content()
+        isIn = { chosen, tag in (tag.base as? V).map(chosen.contains) == true }
+        made = { Set($0.compactMap { $0.base as? V }) }
+        takesSeveral = true
+    }
+    /// Swift would choose it for a set too, whose lines would never be found in it.
+    @_disfavoredOverload public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.selection = selection; self.content = content() }
 }
 extension List where Selection == Never? { public init(@ViewBuilder content: () -> Content) { selection = nil; self.content = content() } }
 
