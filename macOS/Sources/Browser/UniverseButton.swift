@@ -15,7 +15,7 @@ struct UniverseButton: View {
                 .overlay { label(isOn || isLit ? .semibold : .regular).fixedSize() }
                 .padding(.horizontal, 10)
                 .frame(height: SearchField.height)
-                .foregroundStyle(isOn ? AnyShapeStyle(.white) : isLit ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .foregroundStyle(isOn ? AnyShapeStyle(.white) : isLit ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 .background(isOn ? AnyShapeStyle(.tint) : isLit ? AnyShapeStyle(.tint.opacity(0.16)) : AnyShapeStyle(.quinary), in: .capsule)
                 .overlay {
                     Capsule().strokeBorder(isOn || isLit ? AnyShapeStyle(.tint.opacity(isOn ? 0 : 0.5)) : AnyShapeStyle(.separator))

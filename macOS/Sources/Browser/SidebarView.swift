@@ -4,6 +4,9 @@ struct SidebarView: View {
     @Bindable var model: AppModel
     @State private var filter = SidebarFilter()
 
+    /// How much higher the list starts than macOS puts it.
+    private static let rise = 13.0
+
     var body: some View {
         List(selection: $model.scope) {
             Label {
@@ -17,6 +20,8 @@ struct SidebarView: View {
             localBrowser
         }
         .listStyle(.sidebar)
+        // "Local sounds" is level with the search field, under the buttons of the window.
+        .padding(.top, -Self.rise)
         .overlay {
             if showsNoDatabases {
                 noDatabases
@@ -34,7 +39,8 @@ struct SidebarView: View {
                 case .files:
                     Button("Add Database…", systemImage: "plus", action: model.chooseFolder)
                         .labelStyle(.titleAndIcon)
-                        .buttonStyle(.borderless)
+                        // macOS's borderless buttons are gray: it looked disabled.
+                        .buttonStyle(BarButtonStyle())
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                 case .categories:
@@ -45,6 +51,7 @@ struct SidebarView: View {
             .modifier(BarBackground())
             .overlay(alignment: .top) { Divider() }
         }
+        .overlay { FolderDropArea(take: model.addDatabases) }
         // Each list has its own names: the text of another one would hide them.
         .onChange(of: filterPrompt) { filter.text = "" }
     }
@@ -70,7 +77,7 @@ struct SidebarView: View {
                 .padding(.bottom, 2)
             Text("No local databases yet")
                 .font(.headline)
-            Text("Please add a database below.")
+            Text("Add one below, or drop a folder here.")
                 .foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)

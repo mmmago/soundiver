@@ -41,7 +41,7 @@ struct TranscriptControl: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 10)
             .frame(height: SearchField.height)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.primary)
             .background(.quinary, in: .capsule)
             .overlay { Capsule().strokeBorder(.separator) }
             .contentShape(.capsule)

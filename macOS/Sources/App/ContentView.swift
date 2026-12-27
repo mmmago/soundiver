@@ -22,6 +22,8 @@ struct ContentView: View {
                     if model.isPanelShown {
                         PanelResizeHandle(width: $model.panelWidth, range: AppModel.panelWidths)
                             .zIndex(1)
+                            // Up to the top of the window, as the sidebar's divider.
+                            .ignoresSafeArea(edges: .top)
                         InfoPanel(model: model)
                             .frame(width: model.panelWidth)
                     }

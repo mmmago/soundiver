@@ -37,7 +37,9 @@ struct InfoPanel: View {
                 }
             }
             .frame(height: SearchField.height)
-            .padding(8)
+            .padding([.horizontal, .bottom], 8)
+            .padding(.top, FileListBar.topRoom)
+            .contentShape(.rect)
             .gesture(WindowDragGesture())
             Divider()
             ZStack {

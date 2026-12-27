@@ -9,7 +9,7 @@ struct NewTabButton: View {
             Image(systemName: "plus.square.on.square")
                 .font(.callout)
                 .frame(width: SearchField.height + 6, height: SearchField.height)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
                 .background(.quinary, in: .capsule)
                 .overlay { Capsule().strokeBorder(.separator) }
                 .contentShape(.capsule)

@@ -6,6 +6,15 @@ enum Indexer {
     static let packages: Set<String> = ["app", "logicx", "band", "bundle", "component", "vst", "vst3", "aaxplugin", "framework",
                                                 "photoslibrary", "musiclibrary", "tvlibrary", "fcpbundle", "imovielibrary", "sparsebundle"]
 
+    /// Those that can be a database: folders and disks, not documents nor apps.
+    static func folders(among urls: [URL]) -> [URL] {
+        urls.filter { url in
+            var isFolder: ObjCBool = false
+            return FileManager.default.fileExists(atPath: url.path(percentEncoded: false), isDirectory: &isFolder) && isFolder.boolValue
+                && !packages.contains(url.pathExtension.lowercased())
+        }
+    }
+
     /// Returns the sounds that weren't in the library before. When the last scan didn't go all the way through, they are all of the
     /// database's: those it had time to add were never told.
     @discardableResult

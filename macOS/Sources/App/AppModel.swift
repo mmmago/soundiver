@@ -705,6 +705,13 @@ final class AppModel {
         do {
             if let existing = databases.first(where: { $0.root == path }) {
                 scope = .database(existing.id)
+    /// Folders and disks dropped on the sidebar. false when there are none among what is dropped.
+    func addDatabases(_ urls: [URL]) -> Bool {
+        let folders = Indexer.folders(among: urls)
+        folders.forEach(addDatabase)
+        return !folders.isEmpty
+    }
+
                 scan(existing.id)
                 return
             }
