@@ -4,11 +4,8 @@ struct SidebarView: View {
     @Bindable var model: AppModel
     @State private var filter = SidebarFilter()
 
-    /// How much higher the list starts than macOS puts it.
-    private static let rise = 13.0
-
     var body: some View {
-        List(selection: $model.scope) {
+        List(selection: $model.sidebarSelection) {
             Label {
                 Text("Local sounds")
             } icon: {
@@ -20,8 +17,6 @@ struct SidebarView: View {
             localBrowser
         }
         .listStyle(.sidebar)
-        // "Local sounds" is level with the search field, under the buttons of the window.
-        .padding(.top, -Self.rise)
         .overlay {
             if showsNoDatabases {
                 noDatabases
@@ -52,6 +47,7 @@ struct SidebarView: View {
             .overlay(alignment: .top) { Divider() }
         }
         .overlay { FolderDropArea(take: model.addDatabases) }
+        .background { SidebarDialogs(model: model) }
         // Each list has its own names: the text of another one would hide them.
         .onChange(of: filterPrompt) { filter.text = "" }
     }

@@ -22,8 +22,6 @@ struct ContentView: View {
                     if model.isPanelShown {
                         PanelResizeHandle(width: $model.panelWidth, range: AppModel.panelWidths)
                             .zIndex(1)
-                            // Up to the top of the window, as the sidebar's divider.
-                            .ignoresSafeArea(edges: .top)
                         InfoPanel(model: model)
                             .frame(width: model.panelWidth)
                     }
@@ -41,13 +39,16 @@ struct ContentView: View {
         .onAppear { model.window.openSampler = { openWindow(id: "sampler") } }
         .modifier(UpdatePresentation(model: model))
         .onOpenURL(perform: model.openSamplerPreset)
-        .confirmationDialog(model.channelShortage?.title ?? "", isPresented: $model.isShowingChannelShortage, presenting: model.channelShortage) { _ in
-            Button("Spot Anyway", action: model.spotDespiteShortage)
-        } message: { shortage in
-            Text(shortage.message)
+        // Behind the window, not around it: its checkbox would be in all the dialogs of what is inside.
+        .background {
+            Color.clear
+                .confirmationDialog(model.channelShortage?.title ?? "", isPresented: $model.isShowingChannelShortage, presenting: model.channelShortage) { _ in
+                    Button("Spot Anyway", action: model.spotDespiteShortage)
+                } message: { shortage in
+                    Text(shortage.message)
+                }
+                .dialogSuppressionToggle("Don't warn me again", isSuppressed: $model.skipsChannelWarning)
         }
-        // Before the other dialogs: it would apply to them too.
-        .dialogSuppressionToggle("Don't warn me again", isSuppressed: $model.skipsChannelWarning)
         .alert("Library", isPresented: $model.isShowingLibraryError, presenting: model.libraryError) { _ in
         } message: { error in
             Text(error)

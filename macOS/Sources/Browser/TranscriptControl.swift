@@ -47,6 +47,7 @@ struct TranscriptControl: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
+        .background { WindowDragHandle() }
         .help(help)
     }
 

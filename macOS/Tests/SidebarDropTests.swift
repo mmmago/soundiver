@@ -100,18 +100,4 @@ import Testing
         target.concludeDragOperation(drag)
         try await wait { model.databases.map(\.name) == ["One"] && model.scans.isEmpty }
     }
-
-    /// "Local sounds" is level with the search field, which leaves the height of a title bar over it to move the window.
-    @Test func sidebarIsLevelWithTheSearchField() async throws {
-        let scratch = try Scratch(), model = try AppModel(store: LibraryStore(location: scratch.url.appending(path: "Library.sqlite")))
-        let window = window(ContentView(model: model))
-        defer { window.close() }
-        let content = try #require(window.contentView)
-        try await wait { (self.views(NSOutlineView.self, in: content).first?.numberOfRows ?? 0) > 0 && !self.views(WindowDragBlockerNSView.self, in: content).isEmpty }
-        content.layoutSubtreeIfNeeded()
-        let outline = try #require(views(NSOutlineView.self, in: content).first), field = try #require(views(WindowDragBlockerNSView.self, in: content).first)
-        let row = outline.convert(outline.rect(ofRow: 0), to: nil), search = field.convert(field.bounds, to: nil)
-        #expect(abs(row.midY - search.midY) <= 1, "\(row) \(search)")
-        #expect(abs(content.bounds.height - search.maxY - FileListBar.topRoom) < 0.5)
-    }
 }

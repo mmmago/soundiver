@@ -1,4 +1,5 @@
 import AudioToolbox
+import Foundation
 
 /// An effect that can go in the chain: an Audio Unit, or an effect of a VST3 bundle.
 struct EffectPlugin: Codable, Hashable, Sendable, Identifiable {
@@ -31,6 +32,20 @@ struct EffectPlugin: Codable, Hashable, Sendable, Identifiable {
         switch kind {
         case .audioUnit: .audioUnit
         case .vst3: .vst3
+        }
+    }
+
+    /// Without the Audio Units that are also there as VST3: the same name, by the same maker. Their makers don't always write their own name in the same way
+    /// ("Universal Audio", "Universal Audio, Inc."): the same first word is enough.
+    static func withoutDuplicates(_ plugins: [EffectPlugin], keeping isKept: (EffectPlugin) -> Bool = { _ in false }) -> [EffectPlugin] {
+        func words(_ text: String) -> [String] { text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+        var makers: [String: Set<String>] = [:]
+        for plugin in plugins where plugin.format == .vst3 { makers[plugin.name.lowercased().trimmingCharacters(in: .whitespaces), default: []].insert(words(plugin.manufacturer).first ?? "") }
+        return plugins.filter { plugin in
+            guard plugin.format == .audioUnit, !isKept(plugin), let others = makers[plugin.name.lowercased().trimmingCharacters(in: .whitespaces)] else { return true }
+            let maker = words(plugin.manufacturer).first ?? ""
+            // One that doesn't say who made it is taken for the same.
+            return !(maker.isEmpty || others.contains("") || others.contains(maker))
         }
     }
 

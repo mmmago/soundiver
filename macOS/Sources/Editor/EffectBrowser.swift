@@ -8,7 +8,7 @@ struct EffectBrowser: View {
     let channels: Int?
     let close: () -> Void
     @State private var search = ""
-    @State private var format: EffectPlugin.Format? = .vst3
+    @State private var format: EffectPlugin.Format?
     @FocusState private var isSearching: Bool
 
     private var catalog: EffectCatalog { model.effectCatalog }
@@ -22,10 +22,10 @@ struct EffectBrowser: View {
                     .onSubmit { if let first = shown.first { choose(first) } else if let first = presets.first { load(first) } }
                 if EffectPlugin.Format.offered.count > 1 {
                     Picker("Format", selection: $format) {
+                        Text("All").tag(EffectPlugin.Format?.none)
                         ForEach(EffectPlugin.Format.offered, id: \.self) { format in
                             Text(format.title).tag(Optional(format))
                         }
-                        Text("All").tag(EffectPlugin.Format?.none)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -158,7 +158,11 @@ struct EffectBrowser: View {
         return catalog.pinned.compactMap { shown[$0] }
     }
 
-    private var shown: [EffectPlugin] { matching.filter(isUsable) }
+    private var shown: [EffectPlugin] {
+        let usable = matching.filter(isUsable)
+        // Of those that can take the sound: an Audio Unit stays when its VST3 can't. A pinned one was chosen.
+        return format == nil && catalog.hidesDuplicates ? EffectPlugin.withoutDuplicates(usable, keeping: catalog.isPinned) : usable
+    }
 
     /// Those the search and the format would show, but that can't take the channels.
     private var hiddenCount: Int { matching.count { !isUsable($0) } }

@@ -53,7 +53,11 @@ final class AppModel {
     /// The sounds that scans have added, until the user says whether to categorize them.
     private var soundAdditions: [SoundAddition] = []
     /// The ones to ask about now: one database at a time, and not while the last answer is being carried out.
-    var soundAddition: SoundAddition? { isCategorizing || isShowingCategorization ? nil : soundAdditions.first }
+    /// Nor over a dialog of the sidebar: "Excluded Folders…" stays open while its folders are read again.
+    var soundAddition: SoundAddition? { isCategorizing || isShowingCategorization || isShowingSidebarDialog ? nil : soundAdditions.first }
+    /// What the menu of a database or a folder asks. Kept once it's closed: its text is still there while it goes away.
+    private(set) var sidebarDialog: SidebarDialog?
+    var isShowingSidebarDialog = false
     @ObservationIgnored private var pendingCategoryFileIDs: [Int64] = []
 
     var localBrowseMode: LocalBrowseMode = .files {
@@ -76,12 +80,33 @@ final class AppModel {
             if scope == nil {
                 scope = oldValue ?? .all
             } else if scope != oldValue {
+                if let scope, !selectedFolders.contains(scope) { selectedFolders = [] }
                 // Somewhere without any of its sounds. While a tab is put back, its own comes after.
                 if !isRestoringTab, let library, let scope, !library.fits(in: scope) { self.library = nil }
                 if scope?.categoryDatabase != oldValue?.categoryDatabase { reloadCategories() }
                 refreshResults()
                 // The universe follows the database chosen in the sidebar.
                 if universe.isShown { showUniverse() }
+            }
+        }
+    }
+    /// The folders selected together in the sidebar with ⌘ or ⇧, to act on them all: two or more, or none. The list shows `scope`, which is one of them.
+    private(set) var selectedFolders: Set<LibraryScope> = []
+    /// The rows lit in the sidebar. Only folders are selected together: any other row is on its own.
+    var sidebarSelection: Set<LibraryScope> {
+        get { scope.map { selectedFolders.union([$0]) } ?? [] }
+        set {
+            let folders = newValue.filter { if case .folder = $0 { true } else { false } }
+            let added = newValue.subtracting(sidebarSelection)
+            let isOtherRowAdded = added.count == 1 && added.isDisjoint(with: folders)
+            if folders.count > 1, !isOtherRowAdded {
+                selectedFolders = folders
+                // The one shown stays, as long as it's one of them.
+                if scope.map(folders.contains) != true { scope = added.intersection(folders).first ?? folders.first }
+            } else {
+                selectedFolders = []
+                // The row just clicked, without the one that was selected before. ⌘-click on the only one leaves it.
+                scope = added.count == 1 ? added.first : folders.first ?? newValue.first
             }
         }
     }
@@ -461,6 +486,9 @@ final class AppModel {
     var warnsAboutChannels: Bool { didSet { UserDefaults.standard.set(warnsAboutChannels, forKey: "warnsAboutChannels") } }
     /// While a channel is soloed, only it is spotted, as a mono clip (`AudioSettings.spottedChannel`). Only for the sound shown.
     var spotsSoloedChannel: Bool { didSet { UserDefaults.standard.set(spotsSoloedChannel, forKey: "spotsSoloedChannel") } }
+    /// Before folders are left out of a database, and before a database is removed: "Don't warn me again" turns them off, Settings → Edit back on.
+    var asksBeforeExcluding: Bool { didSet { UserDefaults.standard.set(asksBeforeExcluding, forKey: "asksBeforeExcluding") } }
+    var asksBeforeRemoving: Bool { didSet { UserDefaults.standard.set(asksBeforeRemoving, forKey: "asksBeforeRemoving") } }
     /// The shortcuts, chosen in Settings, "Keystrokes" (`KeyCommands`).
     let keys: KeyBindings
     let updater = AppUpdater()
@@ -575,7 +603,7 @@ final class AppModel {
 
     /// `library`: another one than the user's, for the tests.
     init(store library: LibraryStore? = nil) throws {
-        UserDefaults.standard.register(defaults: ["volume": Self.defaultVolume, "autoplays": true, "warnsAboutChannels": true, "autoDecodesMS": true, "combinesMultiMono": true, "soloesInPlace": true, "soloOutput": -1, "transcribesSolo": true, "resetsClippingGain": true, "jumpSeconds": 1.0])
+        UserDefaults.standard.register(defaults: ["volume": Self.defaultVolume, "autoplays": true, "warnsAboutChannels": true, "asksBeforeExcluding": true, "asksBeforeRemoving": true, "autoDecodesMS": true, "combinesMultiMono": true, "soloesInPlace": true, "soloOutput": -1, "transcribesSolo": true, "resetsClippingGain": true, "jumpSeconds": 1.0])
         store = try library ?? LibraryStore()
         let tab = BrowserTab()
         tabs = [tab]
@@ -600,6 +628,8 @@ final class AppModel {
         jumpSeconds = UserDefaults.standard.double(forKey: "jumpSeconds").clamped(Self.jumpLengths.lowerBound, Self.jumpLengths.upperBound)
         resetsClippingGain = UserDefaults.standard.bool(forKey: "resetsClippingGain")
         warnsAboutChannels = UserDefaults.standard.bool(forKey: "warnsAboutChannels")
+        asksBeforeExcluding = UserDefaults.standard.bool(forKey: "asksBeforeExcluding")
+        asksBeforeRemoving = UserDefaults.standard.bool(forKey: "asksBeforeRemoving")
         spotsSoloedChannel = UserDefaults.standard.bool(forKey: "spotsSoloedChannel")
         autoDecodesMS = UserDefaults.standard.bool(forKey: "autoDecodesMS")
         combinesMultiMono = UserDefaults.standard.bool(forKey: "combinesMultiMono")
@@ -735,6 +765,27 @@ final class AppModel {
         reloadDatabases()
     }
 
+    func show(_ dialog: SidebarDialog) {
+        sidebarDialog = dialog
+        isShowingSidebarDialog = true
+    }
+
+    func askToRemove(_ database: SoundDatabase) {
+        if asksBeforeRemoving { show(.removing(database)) } else { remove(database) }
+    }
+
+    func askToExclude(_ folders: [LibraryFilter]) {
+        if asksBeforeExcluding { show(.excluding(folders)) } else { exclude(folders) }
+    }
+
+    /// What the menu of a folder is about: all the folders selected when it's one of them, without those that are inside another.
+    func foldersActedOn(from folder: SoundFolder) -> [LibraryFilter] {
+        guard selectedFolders.contains(.folder(database: folder.databaseID, path: folder.path)) else { return [LibraryFilter(database: folder.databaseID, path: folder.path)] }
+        let folders = selectedFolders.compactMap { if case .folder(let database, let path) = $0 { LibraryFilter(database: database, path: path) } else { nil } }
+        return folders.filter { folder in !folders.contains { $0 != folder && $0.database == folder.database && ExcludedFolders([$0.path]).contains(folder.path) } }
+            .sorted { ($0.database, $0.path) < ($1.database, $1.path) }
+    }
+
     func remove(_ database: SoundDatabase) {
         let task = scanTasks[database.id]
         task?.cancel()
@@ -754,24 +805,29 @@ final class AppModel {
         }
     }
 
-    /// Leaves a folder out of its database, also while it's being scanned: the scan then starts again without it.
-    func exclude(_ folder: SoundFolder) {
-        let id = folder.databaseID, task = scanTasks[id]
-        task?.cancel()
-        Task {
-            await task?.value
-            await databaseTranscription.stop(id)
-            do {
-                let removed = try await store.exclude(folder.path, from: id)
-                for index in soundAdditions.indices { soundAdditions[index].fileIDs.subtract(removed) }
+    /// Leaves folders out of their databases, also while one is being scanned: its scan then starts again without them.
+    func exclude(_ folders: [LibraryFilter]) {
+        for (id, folders) in Dictionary(grouping: folders, by: \.database) {
+            let task = scanTasks[id]
+            task?.cancel()
+            Task {
+                await task?.value
+                await databaseTranscription.stop(id)
+                do {
+                    for folder in folders {
+                        let removed = try await store.exclude(folder.path, from: id)
+                        for index in soundAdditions.indices { soundAdditions[index].fileIDs.subtract(removed) }
+                    }
+                } catch { libraryError = error.localizedDescription }
                 soundAdditions.removeAll(where: \.fileIDs.isEmpty)
-            } catch { libraryError = error.localizedDescription }
-            let excluded = ExcludedFolders([folder.path])
-            if case .folder(id, let path) = scope, excluded.contains(path) { scope = .database(id) }
-            if let library, library.database == id, excluded.contains(library.path) { self.library = nil }
-            universe.forget()
-            libraryChanged()
-            if task != nil { scan(id) } else { resumeTranscriptions() }
+                let excluded = ExcludedFolders(folders.map(\.path))
+                selectedFolders = []
+                if case .folder(id, let path) = scope, excluded.contains(path) { scope = .database(id) }
+                if let library, library.database == id, excluded.contains(library.path) { self.library = nil }
+                universe.forget()
+                libraryChanged()
+                if task != nil { scan(id) } else { resumeTranscriptions() }
+            }
         }
     }
 

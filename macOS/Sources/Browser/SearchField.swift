@@ -39,7 +39,8 @@ struct SearchField: View {
         .padding(.horizontal, Self.horizontalPadding)
         .frame(height: Self.height)
         .background(.quinary, in: .capsule)
-        .background { WindowDragBlocker() }
+        // Empty, it has nothing to select: a drag moves the window.
+        .background { WindowDragHandle(movesWindow: text.isEmpty) }
         .overlay {
             Capsule().strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isFocused ? 2 : 1)
         }

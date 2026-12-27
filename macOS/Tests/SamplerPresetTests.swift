@@ -467,9 +467,12 @@ private final class ClickableView<Content: View>: NSHostingView<Content> {
         window.orderFrontRegardless()
         defer { window.close() }
         let content = try #require(window.contentView)
-        try await wait { views(WindowDragBlockerNSView.self, in: content).count == 2 }
-        let blockers = views(WindowDragBlockerNSView.self, in: content)
-        #expect(blockers.allSatisfy { $0.bounds.height == SearchField.height && $0.bounds.width >= 120 })
+        // Search, New Tab, Transcript and Universe, then the other field.
+        try await wait { views(WindowDragHandleNSView.self, in: content).count == 5 }
+        let blockers = views(WindowDragHandleNSView.self, in: content)
+        #expect(blockers.allSatisfy { $0.bounds.height == SearchField.height })
+        // Only the field with a text keeps the drags.
+        #expect(blockers.count { !$0.movesWindow } == 1)
         func hover(_ type: NSEvent.EventType, _ view: NSView) throws {
             let event = try #require(NSEvent.enterExitEvent(with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
             if type == .mouseEntered { view.mouseEntered(with: event) } else { view.mouseExited(with: event) }
@@ -485,6 +488,60 @@ private final class ClickableView<Content: View>: NSHostingView<Content> {
         // A field that goes away gives the window back.
         blockers[1].removeFromSuperview()
         #expect(window.isMovable)
+    }
+
+    /// Dragged, the empty search field and the buttons next to it move the window, and aren't clicked. Clicked, they still do what they do.
+    @Test func controlsMoveTheWindow() async throws {
+        let scratch = try Scratch(), model = try AppModel(store: LibraryStore(location: scratch.url.appending(path: "Library.sqlite")))
+        let pane = UserDefaults.standard.object(forKey: "panelPane")
+        defer { UserDefaults.standard.set(pane, forKey: "panelPane") }
+        model.panelPane = .metadata
+        let window = KeyWindow(contentRect: NSRect(x: 200, y: 200, width: 1300, height: 300), styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.titlebarAppearsTransparent = true
+        window.contentView = ClickableView(rootView: HStack(alignment: .top, spacing: 0) {
+            VStack(spacing: 0) { FileListBar(model: model); Spacer() }
+            InfoPanel(model: model).frame(width: 260)
+        }.ignoresSafeArea())
+        window.orderFrontRegardless()
+        defer { window.close() }
+        let content = try #require(window.contentView)
+        try await wait { views(WindowDragHandleNSView.self, in: content).count == 5 }
+        var drags: [Int] = []
+        let handles = views(WindowDragHandleNSView.self, in: content).sorted { $0.convert(CGPoint.zero, to: nil).x < $1.convert(CGPoint.zero, to: nil).x }
+        for (index, handle) in handles.enumerated() { handle.drag = { _, _ in drags.append(index) } }
+        func press(_ handle: NSView, at part: CGFloat = 0.5, moving distance: CGFloat) async throws {
+            let start = handle.convert(CGPoint(x: handle.bounds.width * part, y: handle.bounds.midY), to: nil)
+            try await send(.leftMouseDown, start, to: window)
+            if distance > 0 { for step in 1...4 { try await send(.leftMouseDragged, CGPoint(x: start.x + distance * CGFloat(step) / 4, y: start.y), to: window) } }
+            try await send(.leftMouseUp, CGPoint(x: start.x + distance, y: start.y), to: window)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let (search, newTab, universe, panel) = (handles[0], handles[1], handles[3], handles[4])
+        // The transcript's is off without a database: it moves the window all the same.
+        for (index, handle) in handles.enumerated() {
+            try await press(handle, at: index == 4 ? 0.6 : 0.5, moving: 40)
+            #expect(drags == Array(0...index))
+        }
+        #expect(model.tabs.count == 1 && !model.universe.isShown && model.panelPane == .metadata)
+        #expect(!(window.firstResponder is NSTextView))
+        // A hand that shakes still clicks.
+        try await press(newTab, moving: 2)
+        #expect(model.tabs.count == 2)
+        try await press(universe, moving: 0)
+        #expect(model.universe.isShown)
+        model.toggleUniverse()
+        try await press(panel, at: 0.6, moving: 0)
+        #expect(model.panelPane == .libraries)
+        window.makeFirstResponder(nil)
+        try await press(search, moving: 0)
+        #expect(window.firstResponder is NSTextView)
+        #expect(drags.count == 5)
+        // With a text, a drag is the field's.
+        model.searchText = "wooden door slam"
+        try await wait { (search as? WindowDragHandleNSView)?.movesWindow == false }
+        try await press(search, at: 0.1, moving: 60)
+        #expect(drags.count == 5)
     }
 
     /// "Presets", at the right of "Layout": saves, loads, and the keys play meanwhile.

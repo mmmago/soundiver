@@ -2976,7 +2976,8 @@ final class KeyWindow: NSWindow {
         let scratch = try Scratch()
         _ = try scratch.tone("Session/Audio Files/a.wav", frequencies: [440], seconds: 0.1)
         _ = try scratch.tone("Exports/b.wav", frequencies: [440], seconds: 0.1)
-        let model = try AppModel()
+        // Its own: another database would have rows of its own to open.
+        let library = try Scratch(), model = try AppModel(store: LibraryStore(location: library.url.appending(path: "Library.sqlite")))
         model.addDatabase(scratch.url)
         let id = try #require(model.databases.first { scratch.url.path(percentEncoded: false).hasPrefix($0.root) }?.id)
         try await wait { model.databases.first { $0.id == id }?.fileCount == 2 && model.scans.isEmpty }

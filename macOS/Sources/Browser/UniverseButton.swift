@@ -25,6 +25,7 @@ struct UniverseButton: View {
         .buttonStyle(.plain)
         .help(isOn ? "Back to the list of sounds" : "Universe: the sounds of this database, each close to those that sound alike")
         .fixedSize()
+        .background { WindowDragHandle() }
     }
 
     private func label(_ weight: Font.Weight) -> some View {

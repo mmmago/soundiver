@@ -18,5 +18,6 @@ struct NewTabButton: View {
         .accessibilityLabel("New Tab")
         .help(model.keys.hint("New tab: another search, with its own sounds selected", .newTab))
         .fixedSize()
+        .background { WindowDragHandle() }
     }
 }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// How sounds are changed: the pitch engine.
+/// How sounds are changed: the pitch engine and the effects. Also the warnings that can be turned off.
 struct EditSettingsView: View {
     @Bindable var model: AppModel
     /// Chosen outside of Soundiver's folder: whether to copy it there is being asked.
@@ -73,6 +73,16 @@ struct EditSettingsView: View {
                     }
                 }
                 .disabled(!model.usesPitchProgram)
+            }
+            Section("Effects") {
+                Toggle(isOn: Bindable(model.effectCatalog).hidesDuplicates) {
+                    Text("Hide duplicate plug-ins")
+                    Text("In “All”, an effect installed both as VST3 and as Audio Unit is only shown as VST3. The Audio Unit is still in “AU”, and at the top of the list when it's pinned.")
+                }
+            }
+            Section("Warnings") {
+                Toggle("Ask before excluding folders from a database", isOn: $model.asksBeforeExcluding)
+                Toggle("Ask before removing a database", isOn: $model.asksBeforeRemoving)
             }
         }
         .formStyle(.grouped)

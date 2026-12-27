@@ -13,6 +13,10 @@ final class EffectCatalog {
     /// Shown first in the list, in the order they were pinned.
     private(set) var pinned: [EffectPlugin.Kind] = UserDefaults.soundiver.data(forKey: "pinnedEffects")
         .flatMap { try? JSONDecoder().decode([EffectPlugin.Kind].self, from: $0) } ?? []
+    /// "All" leaves out the Audio Units that are also there as VST3 (Settings → Edit).
+    var hidesDuplicates = UserDefaults.soundiver.object(forKey: "hidesDuplicateEffects") as? Bool ?? true {
+        didSet { UserDefaults.soundiver.set(hidesDuplicates, forKey: "hidesDuplicateEffects") }
+    }
     /// While new plugins are being read, then tried.
     private(set) var scan: ScanProgress?
     /// The channels each effect takes, by `EffectChannels.key`.

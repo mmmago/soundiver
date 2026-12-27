@@ -3,9 +3,6 @@ import SwiftUI
 /// Above the file list: the search field, over the names, a new tab, the transcripts, Universe, and the number of sounds.
 /// Nothing moves from one database to another: all but the search field have a width that doesn't depend on what they show.
 struct FileListBar: View {
-    /// Over the controls, as high as a title bar: the window is always moved from there, whatever is in the bar.
-    static let topRoom = 32.0
-
     @Bindable var model: AppModel
 
     var body: some View {
@@ -20,9 +17,8 @@ struct FileListBar: View {
             UniverseButton(model: model)
             ResultCount(model: model).gesture(WindowDragGesture())
         }
-        .padding([.horizontal, .bottom], 8)
-        .padding(.top, Self.topRoom)
-        // Behind the controls, not around them: a drag in a search field selects its text.
+        .padding(8)
+        // Behind the controls, not around them: they have their own `WindowDragHandle`, and a drag in a search field may select its text.
         .background { Color.clear.contentShape(.rect).gesture(WindowDragGesture()) }
         .modifier(BarBackground())
     }
