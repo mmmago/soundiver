@@ -754,6 +754,40 @@ final class AppModel {
 
     /// The databases that were never read to the end, or that have to be read again after an update of the app.
     private func resumeScans() {
+    /// Leaves a folder out of its database, also while it's being scanned: the scan then starts again without it.
+    func exclude(_ folder: SoundFolder) {
+        let id = folder.databaseID, task = scanTasks[id]
+        task?.cancel()
+        Task {
+            await task?.value
+            await databaseTranscription.stop(id)
+            do {
+                let removed = try await store.exclude(folder.path, from: id)
+                for index in soundAdditions.indices { soundAdditions[index].fileIDs.subtract(removed) }
+                soundAdditions.removeAll(where: \.fileIDs.isEmpty)
+            } catch { libraryError = error.localizedDescription }
+            let excluded = ExcludedFolders([folder.path])
+            if case .folder(id, let path) = scope, excluded.contains(path) { scope = .database(id) }
+            if let library, library.database == id, excluded.contains(library.path) { self.library = nil }
+            universe.forget()
+            libraryChanged()
+            if task != nil { scan(id) } else { resumeTranscriptions() }
+        }
+    }
+
+    /// Brings back a folder that was left out: the database is read again.
+    func include(_ path: String, in database: SoundDatabase) {
+        attempt { try store.include(path, in: database.id) }
+        reloadDatabases()
+        // One that is going on has already passed it.
+        let task = scanTasks[database.id]
+        task?.cancel()
+        Task {
+            await task?.value
+            if databases.first(where: { $0.id == database.id })?.isConnected == true { scan(database.id) }
+        }
+    }
+
         for database in databases where database.indexed == nil && database.isConnected { scan(database.id) }
     }
 

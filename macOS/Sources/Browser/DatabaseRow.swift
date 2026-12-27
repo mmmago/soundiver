@@ -7,6 +7,7 @@ struct DatabaseRow: View {
     @State private var isRenaming = false
     @State private var isRemoving = false
     @State private var isRemovingTranscripts = false
+    @State private var isShowingExcluded = false
     @State private var newName = ""
 
     var body: some View {
@@ -18,6 +19,9 @@ struct DatabaseRow: View {
                     Button("Update", action: update).disabled(!database.isConnected || model.scans[database.id] != nil)
                     Button("Rename…", action: startRenaming)
                     Button("Show in Finder", action: reveal).disabled(!database.isConnected)
+                    if !database.excluded.isEmpty {
+                        Button("Excluded Folders…") { isShowingExcluded = true }
+                    }
                     Divider()
                     if model.databaseTranscription.progress[database.id] != nil {
                         Button("Stop Transcribing") { model.stopTranscription(of: database) }
@@ -36,6 +40,7 @@ struct DatabaseRow: View {
             Button("Rename", action: rename)
             Button("Cancel", role: .cancel) {}
         }
+        .sheet(isPresented: $isShowingExcluded) { ExcludedFoldersSheet(model: model, database: database) }
         .confirmationDialog("Remove “\(database.name)”?", isPresented: $isRemoving) {
             Button("Remove Database", role: .destructive, action: remove)
         } message: {

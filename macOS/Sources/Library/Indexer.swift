@@ -19,7 +19,8 @@ enum Indexer {
     /// database's: those it had time to add were never told.
     @discardableResult
     @concurrent static func scan(_ database: SoundDatabase, in store: LibraryStore, progress: @Sendable (Int, Int) async -> Void) async throws -> [Int64] {
-        let walk = try walk(database.root)
+        var walk = try walk(database.root)
+        if !database.excluded.isEmpty { walk.files.removeAll { database.excluded.contains($0.path) } }
         let known = try store.knownFiles(in: database.id)
         let changed = walk.files.filter { file in
             guard let old = known[file.path] else { return true }

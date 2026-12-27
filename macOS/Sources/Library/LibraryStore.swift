@@ -11,6 +11,8 @@ struct SoundDatabase: Identifiable, Hashable, Sendable {
     /// Whether its folder was there when the list was read: kept with the value, so that a disk that comes or goes changes the database and the sidebar shows it.
     var isConnected: Bool
     var transcription = TranscriptionStage.none
+    /// Those that a scan passes.
+    var excluded = ExcludedFolders()
 
     /// Whether its folder is there now.
     var isReachable: Bool { FileManager.default.fileExists(atPath: root) }
@@ -149,6 +151,8 @@ final class LibraryStore: Sendable {
                 size INTEGER NOT NULL, modified REAL NOT NULL, duration REAL NOT NULL, channels INTEGER NOT NULL,
                 sample_rate REAL NOT NULL, bit_depth INTEGER NOT NULL, description TEXT NOT NULL,
                 peaks_state INTEGER NOT NULL DEFAULT 0, UNIQUE(folder_id, name));
+            CREATE TABLE IF NOT EXISTS excluded_folders(
+                database_id INTEGER NOT NULL REFERENCES databases(id) ON DELETE CASCADE, path TEXT NOT NULL, PRIMARY KEY(database_id, path));
             CREATE INDEX IF NOT EXISTS files_database ON files(database_id);
             CREATE INDEX IF NOT EXISTS files_name ON files(name COLLATE NOCASE);
             CREATE INDEX IF NOT EXISTS files_pending ON files(database_id) WHERE peaks_state = 0;
@@ -282,7 +286,8 @@ final class LibraryStore: Sendable {
     // MARK: Databases and folders
 
     func databases() throws -> [SoundDatabase] {
-        try reader.query("""
+        let excluded = Dictionary(grouping: try reader.query("SELECT database_id, path FROM excluded_folders ORDER BY path COLLATE NOCASE", []) { ($0.int(0), $0.text(1)) }, by: \.0)
+        return try reader.query("""
             SELECT id, name, root, indexed, (SELECT COUNT(*) FROM files WHERE database_id = databases.id), transcription
             FROM databases ORDER BY name COLLATE NOCASE
             """) {
@@ -290,7 +295,8 @@ final class LibraryStore: Sendable {
             return SoundDatabase(id: $0.int(0), name: $0.text(1), root: root,
                                  indexed: $0.isNull(3) ? nil : Date(timeIntervalSince1970: $0.double(3)), fileCount: Int($0.int(4)),
                                  isConnected: FileManager.default.fileExists(atPath: root),
-                                 transcription: TranscriptionStage(rawValue: $0.int(5)) ?? .none)
+                                 transcription: TranscriptionStage(rawValue: $0.int(5)) ?? .none,
+                                 excluded: ExcludedFolders(excluded[$0.int(0)]?.map(\.1) ?? []))
         }
     }
 
@@ -308,6 +314,30 @@ final class LibraryStore: Sendable {
             try writer.run("DELETE FROM files_search WHERE rowid IN (SELECT id FROM files WHERE database_id = ?)", .int(id))
             try writer.run("DELETE FROM databases WHERE id = ?", .int(id))
         }
+    }
+
+    /// Leaves a folder out of a database: its sounds are taken out of the index, with their marks, descriptions and categories, and the next scans pass it.
+    /// Returns the ids they had.
+    @concurrent func exclude(_ path: String, from database: Int64) async throws -> Set<Int64> {
+        // In the order of the bytes, "0" comes right after "/".
+        let inside = "database_id = ?1 AND (path = ?2 OR (path > ?2 || '/' AND path < ?2 || '0'))"
+        let place = [SQLValue.int(database), .text(path)]
+        return try writer.transaction {
+            // Those under it are now part of it.
+            _ = try writer.query("DELETE FROM excluded_folders WHERE \(inside)", place) { _ in }
+            _ = try writer.query("INSERT INTO excluded_folders(database_id, path) VALUES(?1, ?2)", place) { _ in }
+            let files = "SELECT id FROM files WHERE folder_id IN (SELECT id FROM folders WHERE \(inside))"
+            let ids = try writer.query(files, place) { $0.int(0) }
+            _ = try writer.query("DELETE FROM files_search WHERE rowid IN (\(files))", place) { _ in }
+            _ = try writer.query("DELETE FROM files WHERE folder_id IN (SELECT id FROM folders WHERE \(inside))", place) { _ in }
+            try removeEmptyFolders(of: database)
+            return Set(ids)
+        }
+    }
+
+    /// The next scan reads it again.
+    func include(_ path: String, in database: Int64) throws {
+        try writer.run("DELETE FROM excluded_folders WHERE database_id = ? AND path = ?", .int(database), .text(path))
     }
 
     func subfolders(database: Int64, path: String) throws -> [SoundFolder] {
@@ -772,20 +802,22 @@ final class LibraryStore: Sendable {
         return ids
     }
 
+    /// Those left without any sound, deepest first.
+    private func removeEmptyFolders(of database: Int64) throws {
+        try writer.run("""
+            DELETE FROM folders WHERE database_id = ? AND path <> '' AND NOT EXISTS(
+                SELECT 1 FROM folders d JOIN files f ON f.folder_id = d.id WHERE d.database_id = folders.database_id
+                AND (d.path = folders.path OR (d.path > folders.path || '/' AND d.path < folders.path || '0')))
+            """, .int(database))
+    }
+
     func finishScan(of database: Int64, removing missing: [Int64]) throws {
         try writer.transaction {
             for id in missing {
                 try writer.run("DELETE FROM files_search WHERE rowid = ?", .int(id))
                 try writer.run("DELETE FROM files WHERE id = ?", .int(id))
             }
-            if !missing.isEmpty {
-                // Folders left without any sound, deepest first.
-                try writer.run("""
-                    DELETE FROM folders WHERE database_id = ? AND path <> '' AND NOT EXISTS(
-                        SELECT 1 FROM folders d JOIN files f ON f.folder_id = d.id WHERE d.database_id = folders.database_id
-                        AND (d.path = folders.path OR (d.path > folders.path || '/' AND d.path < folders.path || '0')))
-                    """, .int(database))
-            }
+            if !missing.isEmpty { try removeEmptyFolders(of: database) }
             try writer.run("UPDATE databases SET indexed = ? WHERE id = ?", .double(Date.now.timeIntervalSince1970), .int(database))
         }
     }

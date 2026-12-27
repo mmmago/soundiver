@@ -3,6 +3,7 @@ import SwiftUI
 struct FolderLabel: View {
     let model: AppModel
     let folder: SoundFolder
+    @State private var isExcluding = false
 
     var body: some View {
         Label {
@@ -15,6 +16,13 @@ struct FolderLabel: View {
         .modifier(SidebarRowStyle())
         .contextMenu {
             Button("Show in Finder", action: reveal).disabled(url == nil)
+            Divider()
+            Button("Exclude from Database…") { isExcluding = true }
+        }
+        .confirmationDialog("Leave “\(folder.name)” out of the database?", isPresented: $isExcluding) {
+            Button("Exclude Folder", role: .destructive) { model.exclude(folder) }
+        } message: {
+            Text("Its sounds, and those of its folders, are taken out of Soundiver, with their marks, their categories and the descriptions you edited. They stay on the disk. “Excluded Folders…”, in the database's menu, brings the folder back.")
         }
     }
 
