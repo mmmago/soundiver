@@ -22,6 +22,10 @@ struct PlayerSettingsView: View {
                     Text("Clipping safety")
                     Text("When a newly selected sound would clip with the gain, the gain goes down to 0.5 dB under clipping.")
                 }
+                Toggle(isOn: $model.skipsSilence) {
+                    Text("Skip silence at the start")
+                    Text("The playhead of a newly selected sound goes to where it's first heard. \(model.keys[.playFromStart].map { "\($0.title) still plays" } ?? "“Play from Start” still plays") it from its very start. Only for listening: it's spotted whole.")
+                }
                 Toggle(isOn: $model.autoDecodesMS) {
                     Text("Auto decode MS")
                     Text("Turns “MS” on for the stereo files with “MS” in their name, such as “Forest_MS.wav”, and off for the others.")

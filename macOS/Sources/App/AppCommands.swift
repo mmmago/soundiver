@@ -27,6 +27,7 @@ struct AppCommands: Commands {
             KeyActionButton(keyAction: .sendToSampler, keys: model.keys) { model.sendToSampler() }
             KeyActionButton(keyAction: .play, keys: model.keys, perform: model.togglePlayback)
             KeyActionButton(keyAction: .playFromStart, keys: model.keys, perform: model.playFromStart)
+            KeyActionButton(keyAction: .playFromSound, keys: model.keys, perform: model.playFromSound)
             KeyActionButton(keyAction: .jumpBackward, keys: model.keys) { _ = model.jump(forward: false) }
                 .disabled(model.activeAudioURL == nil)
             KeyActionButton(keyAction: .jumpForward, keys: model.keys) { _ = model.jump(forward: true) }

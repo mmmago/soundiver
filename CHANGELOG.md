@@ -6,6 +6,7 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Folders and disks can be dropped on the sidebar to add them. "Add Database…", New Tab, Transcript and Universe no longer look disabled.
 - More room at the top of the window to move it by, over the search field.
+- "Skip silence at the start", in Settings → Player, puts the playhead of a newly selected sound where it's first heard. ⇧Space plays from there whatever the setting.
 
 ## 1.0 - 2026-12-26
 

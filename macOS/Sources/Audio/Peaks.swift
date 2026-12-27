@@ -30,16 +30,22 @@ struct Thumbnail: Equatable, Sendable {
         bins = data.dropFirst(4).map { Int8(bitPattern: $0) }
     }
 
+    private static let window: AVAudioFrameCount = 8192
+
+    /// Whether the thumbnail of this file is only made of a few windows of each slice.
+    static func isSampled(_ file: AVAudioFile) -> Bool {
+        file.fileFormat.streamDescription.pointee.mFormatID == kAudioFormatLinearPCM && Double(file.length) / Double(binCount) > Double(window) * 8
+    }
+
     init(of url: URL) throws {
         let file = try AVAudioFile(forReading: url)
         var ranges = [SampleRange](repeating: SampleRange(), count: Self.binCount)
         let total = file.length
         guard total > 0 else { throw CocoaError(.fileReadCorruptFile) }
-        let isPCM = file.fileFormat.streamDescription.pointee.mFormatID == kAudioFormatLinearPCM
         let framesPerBin = Double(total) / Double(Self.binCount)
-        let window: AVAudioFrameCount = 8192
+        let window = Self.window
 
-        if isPCM, framesPerBin > Double(window) * 8 {
+        if Self.isSampled(file) {
             // Minutes long: a few windows of each slice show its shape, without reading gigabytes.
             let buffer = try file.makeBuffer(window)
             for bin in 0..<Self.binCount {

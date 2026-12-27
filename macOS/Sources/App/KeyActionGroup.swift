@@ -12,7 +12,7 @@ enum KeyActionGroup: String, CaseIterable, Identifiable {
 
     var actions: [KeyAction] {
         switch self {
-        case .playback: [.play, .playFromStart, .tapeBackward, .tapeForward, .jumpBackward, .jumpForward]
+        case .playback: [.play, .playFromStart, .playFromSound, .tapeBackward, .tapeForward, .jumpBackward, .jumpForward]
         case .channels: [.soloPrevious, .soloNext, .soloUnderMouse]
         case .transcript: [.previousOccurrence, .nextOccurrence]
         case .waveform: [.maximizeWaveform, .minimizeWaveform, .zoomIn, .zoomOut, .clearSelection]

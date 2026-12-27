@@ -260,6 +260,7 @@ final class AppModel {
         }
     }
     @ObservationIgnored private var previewTask: Task<Void, Never>?
+    @ObservationIgnored private var onsetTask: Task<Void, Never>?
     @ObservationIgnored private var waveformTask: Task<Void, Never>?
     /// From the selection of a sound until its waveform is read: the gain goes down to 0.5 dB under clipping if it clips (`resetsClippingGain`).
     @ObservationIgnored private var guardsGainFromClipping = false
@@ -399,6 +400,8 @@ final class AppModel {
     var autoplays: Bool { didSet { UserDefaults.standard.set(autoplays, forKey: "autoplays") } }
     /// Clipping safety: the gain goes down to 0.5 dB under clipping when the newly selected sound would clip with it.
     var resetsClippingGain: Bool { didSet { UserDefaults.standard.set(resetsClippingGain, forKey: "resetsClippingGain") } }
+    /// The playhead of a newly selected sound goes past the silence at its start (`SoundOnset`).
+    var skipsSilence: Bool { didSet { UserDefaults.standard.set(skipsSilence, forKey: "skipsSilence") } }
 
     /// How far ⇧← and ⇧→ move the playhead, in seconds of the sound (`jump`).
     var jumpSeconds: Double {
@@ -593,6 +596,7 @@ final class AppModel {
         autoplays = UserDefaults.standard.bool(forKey: "autoplays")
         jumpSeconds = UserDefaults.standard.double(forKey: "jumpSeconds").clamped(Self.jumpLengths.lowerBound, Self.jumpLengths.upperBound)
         resetsClippingGain = UserDefaults.standard.bool(forKey: "resetsClippingGain")
+        skipsSilence = UserDefaults.standard.bool(forKey: "skipsSilence")
         warnsAboutChannels = UserDefaults.standard.bool(forKey: "warnsAboutChannels")
         spotsSoloedChannel = UserDefaults.standard.bool(forKey: "spotsSoloedChannel")
         autoDecodesMS = UserDefaults.standard.bool(forKey: "autoDecodesMS")
@@ -1355,6 +1359,7 @@ final class AppModel {
         followedSolo = followed
         let row = newFile.flatMap { results.firstIndex(of: $0.id) }
         if let row, let selectedRow, row != selectedRow { isGoingUp = row < selectedRow }
+        onsetTask?.cancel()
         selectedRow = row ?? selectedRow
         if transcribesSolo, let followed, let sourceChannels {
             let map = settings.conversion.map(from: sourceChannels)
@@ -1370,14 +1375,16 @@ final class AppModel {
             portionsCursor = sound.portionsCursor
             cursor = sound.cursor
         }
-        if let group { return combine(group, autoplays: autoplays) }
+        // The words searched, and what a tab had, come first.
+        let skipsSilence = skipsSilence && sound == nil && firstPassage == nil
+        if let group { return combine(group, autoplays: autoplays, skippingSilence: skipsSilence) }
         guard let newFile else { return }
         guard FileManager.default.fileExists(atPath: newFile.path) else {
             waveformError = "This file isn't available. Its disk may be disconnected, or the file was moved."
             return
         }
         activeAudioURL = newFile.url
-        if autoplays { play() }
+        start(autoplays: autoplays, skippingSilence: skipsSilence)
         loadWaveform(from: newFile.url)
     }
 
@@ -1389,7 +1396,7 @@ final class AppModel {
     }
 
     /// Puts the files of the group in one, then plays and shows it.
-    private func combine(_ group: MultiMonoGroup, autoplays: Bool) {
+    private func combine(_ group: MultiMonoGroup, autoplays: Bool, skippingSilence skipsSilence: Bool) {
         guard group.files.allSatisfy({ $0.map { FileManager.default.fileExists(atPath: $0.path) } ?? true }) else {
             waveformError = "One of these files isn't available. Its disk may be disconnected, or the file was moved."
             return
@@ -1401,7 +1408,7 @@ final class AppModel {
                 guard !Task.isCancelled, multiMono == group else { return }
                 activeAudioURL = url
                 isLoadingPreview = false
-                if autoplays { play() }
+                start(autoplays: autoplays, skippingSilence: skipsSilence)
                 loadWaveform(from: url)
             } catch {
                 guard !Task.isCancelled, multiMono == group else { return }
@@ -1447,6 +1454,33 @@ final class AppModel {
               let soloChannel = settings.conversion.map(from: sourceChannels).onlySource(of: shownChannel) else { return nil }
         if let multiMono {
             guard multiMono.files.indices.contains(soloChannel), let file = multiMono.files[soloChannel] else { return nil }
+    /// The sound just selected, from its start or from where it's first heard.
+    private func start(autoplays: Bool, skippingSilence: Bool) {
+        guard skippingSilence else {
+            if autoplays { play() }
+            return
+        }
+        goToOnset { [self] in
+            // The user was quicker.
+            guard cursor == 0, portions.isEmpty, !player.isPlaying else { return nil }
+            return autoplays
+        }
+    }
+
+    /// Finds where the sound shown is first heard, then puts the playhead there. `isWanted` is asked just before: nil leaves everything as it is, otherwise whether it plays.
+    private func goToOnset(_ isWanted: @escaping () -> Bool?) {
+        onsetTask?.cancel()
+        guard let url = activeAudioURL else { return }
+        let thumbnail = multiMono == nil ? file?.thumbnail : nil
+        onsetTask = Task {
+            let frame = (try? await SoundOnset.frame(in: url, thumbnail: thumbnail)) ?? 0
+            guard !Task.isCancelled, activeAudioURL == url, let plays = isWanted() else { return }
+            cursor = frame
+            window.waveform?.reveal(frame)
+            if plays { play() }
+        }
+    }
+
             return TranscriptSource(url: file.url, channel: 0, fileID: file.id)
         }
         guard let file else { return nil }
@@ -1858,6 +1892,12 @@ final class AppModel {
     }
 
     // MARK: Tape
+
+    /// ⇧Space: plays from where the sound is first heard, or from the start of the selected portions, also while playing.
+    func playFromSound() {
+        guard portions.isEmpty else { return playFromStart() }
+        goToOnset { [self] in portions.isEmpty ? true : nil }
+    }
 
     /// ← or → went down: the sound is wound like a tape until it's released, through the selected portions or else the whole sound.
     /// The other arrow pressed meanwhile turns it back. false without a sound.

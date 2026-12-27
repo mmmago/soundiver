@@ -97,6 +97,7 @@ struct KeyCommands: ViewModifier {
         case .nextOccurrence: return model.stepOccurrence(forward: true)
         case .play: model.togglePlayback()
         case .playFromStart: model.playFromStart()
+        case .playFromSound: model.playFromSound()
         case .tapeBackward: return event.isARepeat || model.pressTapeKey(forward: false)
         case .tapeForward: return event.isARepeat || model.pressTapeKey(forward: true)
         case .jumpBackward: return model.jump(forward: false)

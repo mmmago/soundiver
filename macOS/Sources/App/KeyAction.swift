@@ -1,7 +1,7 @@
 /// What a key of the main window does, with a shortcut that can be changed in Settings, "Keystrokes" (`KeyBindings`, `KeyCommands`).
 enum KeyAction: String, CaseIterable, Identifiable {
     case previousOccurrence, nextOccurrence
-    case play, playFromStart, tapeBackward, tapeForward, jumpBackward, jumpForward
+    case play, playFromStart, playFromSound, tapeBackward, tapeForward, jumpBackward, jumpForward
     case soloPrevious, soloNext, soloUnderMouse
     case maximizeWaveform, minimizeWaveform, zoomIn, zoomOut, clearSelection
     case deletePoints, undoLineEdit, redoLineEdit
@@ -16,6 +16,7 @@ enum KeyAction: String, CaseIterable, Identifiable {
         case .nextOccurrence: "Next Occurrence"
         case .play: "Play or Stop"
         case .playFromStart: "Play from Start"
+        case .playFromSound: "Play from First Sound"
         case .tapeBackward: "Wind Backward"
         case .tapeForward: "Wind Forward"
         case .jumpBackward: "Jump Backward"
@@ -48,6 +49,7 @@ enum KeyAction: String, CaseIterable, Identifiable {
         case .nextOccurrence: "Goes to the next place where it's said."
         case .play: "From the playhead. Also in the windows of the effects."
         case .playFromStart: "From the start of the sound, or of the selected portions."
+        case .playFromSound: "Past the silence at the start of the sound. With selected portions, from the first one."
         case .tapeBackward: "While held, winds the sound backward like a tape, faster and faster."
         case .tapeForward: "While held, winds the sound forward like a tape, faster and faster."
         case .jumpBackward: "Moves the playhead back by the jump length, also while playing."
@@ -80,6 +82,7 @@ enum KeyAction: String, CaseIterable, Identifiable {
         case .nextOccurrence: .named("→", .control)
         case .play: .named("Space")
         case .playFromStart: .named("↩")
+        case .playFromSound: .named("Space", .shift)
         case .tapeBackward: .named("←")
         case .tapeForward: .named("→")
         case .jumpBackward: .named("←", .shift)
@@ -127,7 +130,7 @@ enum KeyAction: String, CaseIterable, Identifiable {
     /// Those that are only done once while the key is held.
     var isDoneOnce: Bool {
         switch self {
-        case .play, .soloPrevious, .soloNext, .soloUnderMouse, .maximizeWaveform, .minimizeWaveform, .spot, .sendToSampler, .search, .showInFinder, .addDatabase, .newTab, .closeTab: true
+        case .play, .playFromSound, .soloPrevious, .soloNext, .soloUnderMouse, .maximizeWaveform, .minimizeWaveform, .spot, .sendToSampler, .search, .showInFinder, .addDatabase, .newTab, .closeTab: true
         default: false
         }
     }
