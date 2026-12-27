@@ -92,7 +92,7 @@ targetTemplates:
     sources:
       - path: Plugins/Sampler
       - path: Sources/App
-        includes: [EditRecorder.swift, KeyAction.swift, KeyActionButton.swift, KeyActionGroup.swift, KeyBindings.swift, KeyConflict.swift, KeyShortcut.swift, SpottedFiles.swift]
+        includes: [EditRecorder.swift, KeyAction.swift, KeyActionButton.swift, KeyActionGroup.swift, KeyBindings.swift, KeyConflict.swift, KeyShortcut.swift, SpottedFiles.swift, SpottedFilesJournal.swift]
       - path: Sources/Audio
         excludes: [MultiMonoFile.swift, MultiMonoGroup.swift]
       - path: Sources/Editor
