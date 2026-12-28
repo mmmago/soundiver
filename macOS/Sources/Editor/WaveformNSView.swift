@@ -6,6 +6,7 @@ import SwiftUI
 /// The clip gain line (`ClipGain`) runs through the middle: lit with ⌘ held over it, where a click adds a point. The pitch line (`PitchLine`),
 /// dotted and under it, shows once it has a point: ⌥ held over the middle lights it, where a click adds one. Points are dragged
 /// (⇧ keeps them in time), ⌥-click removes one, ⌘Z undoes. ⌘-drag bends either line between two points, ⇧-drag moves that part of it, or all of it past its ends.
+/// With the pencil (V while ⌘ or ⌥ is held over it, again to put it away), ⌘-drag draws the clip gain and ⌥-drag the pitch (`PencilStroke`).
 /// The waveform follows the clip gain.
 final class WaveformNSView: NSView {
     let model: AppModel
@@ -63,6 +64,8 @@ final class WaveformNSView: NSView {
     private var lineHover: LineTarget?
     /// What is being dragged of a line.
     private var lineDrag: LineDrag?
+    /// Whether ⌘ and ⌥ draw the lines. Until the app is closed, from one sound to the next.
+    var hasPencil = false
     /// The lines before the drag.
     private var linesBefore = DrawnLines()
     private var flagsMonitor: Any?
@@ -80,10 +83,12 @@ final class WaveformNSView: NSView {
         case straighten(Line, Int)
         /// ⇧ held over a line: a drag moves these points together. None: the line has no point yet.
         case shift(Line, Range<Int>)
+        /// ⌘ or ⌥ held with the pencil: a drag draws the line from here, a click puts a point here.
+        case draw(Line, frame: Int, height: Double)
 
         var line: Line {
             switch self {
-            case .point(let line, _), .line(let line, _, _), .straighten(let line, _), .shift(let line, _): line
+            case .draw(let line, _, _), .point(let line, _), .line(let line, _, _), .straighten(let line, _), .shift(let line, _): line
             }
         }
     }
@@ -95,9 +100,10 @@ final class WaveformNSView: NSView {
             case bend(Int, grab: CGFloat, frame: Int)
             /// Without any drag, it's a click, which extends the selection.
             case shift(Range<Int>, from: Envelope)
+            case draw(PencilStroke, over: Envelope)
         }
         let line: Line
-        let change: Change
+        var change: Change
         let start: CGPoint
         /// A click until the mouse has moved.
         var hasMoved = false
@@ -596,6 +602,9 @@ final class WaveformNSView: NSView {
     /// The clip gain's points first: they're drawn over the pitch's.
     private func lineTarget(at point: CGPoint, flags: NSEvent.ModifierFlags) -> LineTarget? {
         guard frames > 0, point.y > rulerHeight, bounds.contains(point) else { return nil }
+        if hasPencil, !flags.isDisjoint(with: [.command, .option]) {
+            return .draw(flags.contains(.command) ? .gain : .pitch, frame: frame(at: point.x), height: height(at: point.y))
+        }
         for line in [Line.gain, .pitch] {
             let points = envelope(line).points
             if let index = points.indices.last(where: { hypot(x(of: points[$0].frame) - point.x, y(ofHeight: points[$0].height) - point.y) <= 7 }) {
@@ -655,7 +664,7 @@ final class WaveformNSView: NSView {
     private var changedPart: (line: Line, points: Range<Int>, isShifted: Bool)? {
         if let lineDrag {
             switch lineDrag.change {
-            case .point: return nil
+            case .point, .draw: return nil
             case .bend(let index, _, _): return (lineDrag.line, index..<index + 2, false)
             case .shift(let points, _): return (lineDrag.line, points, true)
             }
@@ -663,7 +672,7 @@ final class WaveformNSView: NSView {
         switch lineHover {
         case .line(let line, _, let index?)?, .straighten(let line, let index)?: return (line, index..<index + 2, false)
         case .shift(let line, let points)?: return (line, points, true)
-        case .line?, .point?, nil: return nil
+        case .line?, .point?, .draw?, nil: return nil
         }
     }
 
@@ -727,10 +736,12 @@ final class WaveformNSView: NSView {
         litPart.isHidden = true
         guard isShown else { return }
         gainLine.path = path(of: clipGain.envelope)
-        gainPoints.path = handles(of: clipGain.envelope, active: active?.line == .gain ? active?.index : nil, diamonds: false)
+        // Drawn, a line has a point for each place the mouse went through, until it's released.
+        let drawn: Line? = if let lineDrag, case .draw = lineDrag.change { lineDrag.line } else { nil }
+        gainPoints.path = drawn == .gain ? nil : handles(of: clipGain.envelope, active: active?.line == .gain ? active?.index : nil, diamonds: false)
         if showsPitch {
             pitchStroke.path = path(of: pitchLine.envelope)
-            pitchPoints.path = handles(of: pitchLine.envelope, active: active?.line == .pitch ? active?.index : nil, diamonds: true)
+            pitchPoints.path = drawn == .pitch ? nil : handles(of: pitchLine.envelope, active: active?.line == .pitch ? active?.index : nil, diamonds: true)
         }
 
         // What it says: the value of the point, or of the line where a click would add one.
@@ -738,6 +749,10 @@ final class WaveformNSView: NSView {
         if let active, envelope(active.line).points.indices.contains(active.index) {
             let point = envelope(active.line).points[active.index]
             label = (text(active.line, ofHeight: point.height), CGPoint(x: x(of: point.frame), y: y(ofHeight: point.height)))
+        } else if let lineDrag, case .draw(let stroke, _) = lineDrag.change {
+            label = (text(lineDrag.line, ofHeight: stroke.last.height), CGPoint(x: x(of: stroke.last.frame), y: y(ofHeight: stroke.last.height)))
+        } else if lineDrag == nil, case .draw(let line, let frame, let height) = lineHover {
+            label = (text(line, ofHeight: height), CGPoint(x: x(of: frame), y: y(ofHeight: height)))
         } else if lineDrag == nil, case .line(let line, let frame, _) = lineHover {
             let height = envelope(line).height(at: Double(frame))
             label = (text(line, ofHeight: height), CGPoint(x: x(of: frame), y: y(ofHeight: height)))
@@ -788,6 +803,14 @@ final class WaveformNSView: NSView {
         guard bounds.contains(point) || lineHover != nil else { return }
         updateHover(at: point, flags: flags)
         if bounds.contains(point) { setCursor(at: point, flags: flags) }
+    }
+
+    /// Takes the pencil, or puts it away. false when the mouse is elsewhere: nothing would show it.
+    func togglePencil(flags: NSEvent.ModifierFlags) -> Bool {
+        guard frames > 0, lineDrag == nil, dragAnchor == nil, let window, bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) else { return false }
+        hasPencil.toggle()
+        followMouse(flags: flags)
+        return true
     }
 
     private func updateHover(at point: CGPoint, flags: NSEvent.ModifierFlags) {
@@ -871,10 +894,12 @@ final class WaveformNSView: NSView {
                 // Its first point is only there once it's moved.
                 if points.isEmpty { _ = start.insert(at: frame(at: point.x)) }
                 lineDrag = LineDrag(line: line, change: .shift(points.isEmpty ? 0..<1 : points, from: start), start: point)
+            case .draw(let line, let frame, let height):
+                lineDrag = LineDrag(line: line, change: .draw(PencilStroke(frame: frame, height: height), over: envelope(line)), start: point)
             }
             if lineDrag != nil {
                 updateLineLayers()
-                NSCursor.closedHand.set()
+                if case .draw = target {} else { NSCursor.closedHand.set() }
             }
             return
         }
@@ -950,14 +975,25 @@ final class WaveformNSView: NSView {
         case .shift(let points, let start):
             edited = start
             edited.shift(points, by: Int((Double(point.x - drag.start.x) * framesPerPoint).rounded()), height: Double((drag.start.y - point.y) / (lineArea.height / 2)), in: 0...frames)
+        case .draw(var stroke, let start):
+            stroke.go(to: frame(at: point.x.clamped(0, bounds.width)), height: height(at: point.y))
+            lineDrag?.change = .draw(stroke, over: start)
+            edited = stroke.applied(to: start, edge: pencilEdge, in: 0...frames)
         }
         if edited != envelope(drag.line) { setLine(drag.line, edited) }
     }
+
+    /// How long the line takes to go from where it was to what is drawn, and back: 5 ms, as the fades of the portions.
+    private var pencilEdge: Int { max(1, Int((waveform?.sampleRate ?? 48000) * 0.005)) }
 
     override func mouseUp(with event: NSEvent) {
         if let drag = lineDrag {
             let point = convert(event.locationInWindow, from: nil)
             lineDrag = nil
+            if drag.hasMoved, case .draw(let stroke, let start) = drag.change {
+                // Less than a point of the screen from what was drawn.
+                setLine(drag.line, stroke.simplified(within: 0.75 / (lineArea.height / 2)).applied(to: start, edge: pencilEdge, in: 0...frames))
+            }
             if !drag.hasMoved {
                 switch drag.change {
                 case .point: break
@@ -969,6 +1005,10 @@ final class WaveformNSView: NSView {
                     // The click it would have been anywhere else.
                     press(at: drag.start, flags: .shift, timestamp: event.timestamp)
                     dragAnchor = nil
+                case .draw(let stroke, _):
+                    var edited = envelope(drag.line)
+                    edited.move(edited.insert(at: stroke.last.frame), to: stroke.last.frame, height: stroke.last.height)
+                    setLine(drag.line, edited)
                 }
             }
             model.recordLineEdit(from: linesBefore)
@@ -1086,6 +1126,21 @@ final class WaveformNSView: NSView {
         setCursor(at: convert(event.locationInWindow, from: nil), flags: event.modifierFlags)
     }
 
+    /// It draws with its tip, at the bottom left. White over a black edge, to be seen over anything.
+    private static let pencil: NSCursor = {
+        let size = NSSize(width: 22, height: 22), area = NSRect(x: 3, y: 3, width: 16, height: 16)
+        func symbol(_ color: NSColor) -> NSImage? {
+            NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 16, weight: .semibold).applying(.init(paletteColors: [color])))
+        }
+        guard let white = symbol(.white), let black = symbol(.black) else { return .crosshair }
+        let image = NSImage(size: size, flipped: false) { _ in
+            for (x, y) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)] as [(CGFloat, CGFloat)] { black.draw(in: area.offsetBy(dx: x, dy: y)) }
+            white.draw(in: area)
+            return true
+        }
+        return NSCursor(image: image, hotSpot: NSPoint(x: 3, y: 19))
+    }()
+
     private func setCursor(at point: CGPoint, flags: NSEvent.ModifierFlags) {
         if !spectrogramButton.isHidden, spectrogramButton.frame.contains(point) {
             NSCursor.arrow.set()
@@ -1110,7 +1165,7 @@ final class WaveformNSView: NSView {
         case .line(let line, _, let bends):
             NSCursor.crosshair.set()
             let key = flags.contains(.command) ? "⌘" : "⌥"
-            toolTip = "\(key)-click to add a \(line == .gain ? "clip gain" : "pitch") point.\(bends == nil ? "" : " ⌘-drag to bend the line.")"
+            toolTip = "\(key)-click to add a \(line == .gain ? "clip gain" : "pitch") point.\(bends == nil ? "" : " ⌘-drag to bend the line.") \(key)V to draw it with a pencil."
             return
         case .straighten:
             NSCursor.pointingHand.set()
@@ -1119,6 +1174,10 @@ final class WaveformNSView: NSView {
         case .shift(let line, _):
             NSCursor.openHand.set()
             toolTip = "⇧-drag to move the \(line == .gain ? "clip gain" : "pitch") line."
+            return
+        case .draw(let line, _, _):
+            Self.pencil.set()
+            toolTip = "Drag to draw the \(line == .gain ? "clip gain" : "pitch"), click to add a point. \(line == .gain ? "⌘" : "⌥")V to put the pencil away."
             return
         case nil: break
         }

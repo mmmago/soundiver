@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Spot to", its key, and where to: Pro Tools, Ableton Live, Logic Pro, REAPER, Premiere Pro or SoundCraft.
+/// "Spot to", its key, and where to: Pro Tools, Ableton Live, Logic Pro, REAPER, Cubase, Premiere Pro or SoundCraft.
 struct SpotButton: View {
     @Bindable var model: AppModel
 

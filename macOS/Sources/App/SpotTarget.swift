@@ -2,7 +2,7 @@ import AppKit
 
 /// Where "Spot to" sends the sounds, chosen beside the button. Pro Tools by default.
 enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
-    case proTools, abletonLive, logicPro, reaper, soundCraft, premierePro
+    case proTools, abletonLive, logicPro, reaper, cubase, soundCraft, premierePro
 
     var id: Self { self }
 
@@ -12,6 +12,7 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         case .abletonLive: "Ableton Live"
         case .logicPro: "Logic Pro"
         case .reaper: "REAPER"
+        case .cubase: "Cubase"
         case .premierePro: "Premiere Pro"
         case .soundCraft: "SoundCraft"
         }
@@ -24,6 +25,7 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         case .abletonLive: "on the selected track, from the insert marker on"
         case .logicPro: "on the selected track, at the playhead"
         case .reaper: "on the selected tracks, from the edit cursor on"
+        case .cubase: "on the selected audio track, from the cursor on"
         case .premierePro: "on the targeted audio tracks, from the playhead on"
         case .soundCraft: "on the selected tracks, from the edit cursor on"
         }
@@ -32,13 +34,14 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
     /// Whether it plays the files where they are, in `SpottedFiles.folder`. Pro Tools copies them in the session.
     var usesSpottedFiles: Bool { self != .proTools }
 
-    /// Premiere Pro's has its version at the end.
+    /// Cubase's and Premiere Pro's have their version at the end.
     func isApp(_ bundleIdentifier: String) -> Bool {
         switch self {
         case .proTools: false
         case .abletonLive: bundleIdentifier == LiveClient.bundleIdentifier
         case .logicPro: bundleIdentifier == LogicClient.bundleIdentifier
         case .reaper: bundleIdentifier == ReaperClient.bundleIdentifier
+        case .cubase: bundleIdentifier.hasPrefix(CubaseClient.bundleIdentifierPrefix)
         case .premierePro: bundleIdentifier.hasPrefix(PremiereClient.bundleIdentifierPrefix)
         case .soundCraft: bundleIdentifier == SoundCraftClient.bundleIdentifier
         }
@@ -51,6 +54,7 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .abletonLive: "In Live, “Collect All and Save” copies them in the project."
         case .reaper: "In REAPER, “Save project as…” can copy all media in the project's folder."
+        case .cubase: "In Cubase, “Prepare Archive”, in the Media menu, copies them in the project."
         case .logicPro: "Logic Pro copies audio files in the project when its Assets settings say so."
         case .premierePro: "In Premiere Pro, the Project Manager collects the files of a project."
         case .proTools, .soundCraft: ""
@@ -62,6 +66,10 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .abletonLive: _ = try? LiveRemoteScript.install()
         case .reaper: _ = try? ReaperPlugin.install()
+        case .cubase:
+            _ = try? CubaseRemoteScript.install()
+            // Cubase takes a few seconds to notice it.
+            _ = try? CubasePort.shared.open()
         case .premierePro: _ = try? PremiereExtension.install()
         case .soundCraft: try? SoundCraftClient.enableControl()
         case .proTools, .logicPro: break
@@ -75,6 +83,7 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         case .abletonLive: try await LiveSpotter.selectedTracks()
         case .logicPro: try await LogicSpotter.selectedTracks()
         case .reaper: try await ReaperSpotter.selectedTracks()
+        case .cubase: try await CubaseSpotter.selectedTracks()
         case .premierePro: try await PremiereSpotter.selectedTracks()
         case .soundCraft: try await SoundCraftSpotter.selectedTracks()
         }
@@ -87,6 +96,7 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         case .abletonLive: try await LiveSpotter.spot(jobs, sent: sent)
         case .logicPro: try await LogicSpotter.spot(jobs, sent: sent)
         case .reaper: try await ReaperSpotter.spot(jobs, sent: sent)
+        case .cubase: try await CubaseSpotter.spot(jobs, sent: sent)
         case .premierePro: try await PremiereSpotter.spot(jobs, sent: sent)
         case .soundCraft: try await SoundCraftSpotter.spot(jobs, sent: sent)
         }

@@ -64,11 +64,15 @@ final class WindowDragHandleNSView: NSView {
         // AppKit's controls keep the mouse from the moment they're pressed: they only hear of a click once it's one. SwiftUI's are shown pressed at once.
         let frame = window.contentView?.superview ?? window.contentView
         let target = frame?.hitTest(event.locationInWindow)
-        let keepsMouse = target is NSControl || target is NSText
+        // What is hit may be a part of it.
+        let segments = sequence(first: target, next: { $0?.superview }).lazy.compactMap { $0 as? NSSegmentedControl }.first { _ in true }
+        let keepsMouse = segments != nil || target is NSControl || target is NSText
         if !keepsMouse { window.sendEvent(event) }
         while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             if next.type == .leftMouseUp {
-                if keepsMouse {
+                if let segments {
+                    Self.click(segments, at: event.locationInWindow)
+                } else if keepsMouse {
                     NSApp.postEvent(next, atStart: true)
                     window.sendEvent(event)
                 } else {
@@ -87,6 +91,17 @@ final class WindowDragHandleNSView: NSView {
             return true
         }
         return true
+    }
+
+    /// Chosen by hand: on macOS 27, segments follow the mouse with gestures of their own, which miss a press that they're only given once it's released.
+    private static func click(_ control: NSSegmentedControl, at location: NSPoint) {
+        guard control.isEnabled, control.segmentCount > 0, control.bounds.width > 0 else { return }
+        // All as wide (`SidebarSegmentedControl`).
+        let place = control.convert(location, from: nil).x / control.bounds.width
+        let segment = min(max(Int(place * CGFloat(control.segmentCount)), 0), control.segmentCount - 1)
+        guard control.isEnabled(forSegment: segment), control.selectedSegment != segment else { return }
+        control.selectedSegment = segment
+        control.sendAction(control.action, to: control.target)
     }
 
     private func move(_ window: NSWindow, from event: NSEvent) {

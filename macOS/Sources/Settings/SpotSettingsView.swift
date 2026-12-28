@@ -42,6 +42,16 @@ struct SpotSettingsView: View {
                     Text("Soundiver's REAPER extension")
                     Text("Soundiver puts its extension in REAPER's UserPlugins folder. Restart REAPER once to load it. Sounds go to the selected tracks from the edit cursor on, spreading channels across tracks, as WAV files in the folder of the spotted files, below.")
                 }
+            } else if model.spotTarget == .cubase {
+                LabeledContent {
+                    Button("Show in Finder") {
+                        _ = try? CubaseRemoteScript.install()
+                        NSWorkspace.shared.activateFileViewerSelecting([CubaseRemoteScript.folder.appending(path: CubaseRemoteScript.filename)])
+                    }
+                } label: {
+                    Text("Soundiver's script for Cubase")
+                    Text("Soundiver puts a MIDI Remote script in Cubase's folder, in Documents. Restart Cubase once to load it (Cubase 12 or later). \(CubaseError.importSettings) Sounds are pasted on the selected audio track at the cursor, as WAV files in the folder of the spotted files, below.")
+                }
             } else if model.spotTarget == .premierePro {
                 LabeledContent {
                     Button("Show in Finder") {

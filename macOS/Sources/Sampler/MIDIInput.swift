@@ -68,8 +68,11 @@ final class MIDIInput {
             MIDIObjectGetIntegerProperty(endpoint, kMIDIPropertyOffline, &isOffline)
             guard isOffline == 0 else { return nil }
             MIDIObjectGetStringProperty(endpoint, kMIDIPropertyDisplayName, &name)
+            let title = name.map { $0.takeRetainedValue() as String } ?? "MIDI Device"
+            // Soundiver's own, for Cubase (`CubasePort`).
+            guard title != "Soundiver Spot" else { return nil }
             endpoints[id] = endpoint
-            return MIDISource(id: id, name: name.map { $0.takeRetainedValue() as String } ?? "MIDI Device")
+            return MIDISource(id: id, name: title)
         }
         // Plugged in elsewhere, a device can come back with another id.
         if case .source(let chosen) = choice, !sources.contains(chosen), let same = sources.first(where: { $0.name == chosen.name }) { choice = .source(same) }

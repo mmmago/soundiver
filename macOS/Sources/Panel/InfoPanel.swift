@@ -39,7 +39,8 @@ struct InfoPanel: View {
             .frame(height: SearchField.height)
             .background { WindowDragHandle() }
             .padding(8)
-            .gesture(WindowDragGesture())
+            // Behind the controls, not around them, as in `FileListBar`.
+            .background { Color.clear.contentShape(.rect).gesture(WindowDragGesture()) }
             Divider()
             ZStack {
                 // Once shown, the libraries stay behind the metadata, so that their list is where it was scrolled when it comes back.

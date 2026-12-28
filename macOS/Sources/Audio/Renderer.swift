@@ -117,6 +117,8 @@ enum Renderer {
     struct Output: Equatable, Sendable {
         var sampleRate: Double
         var encoding: WAVWriter.Encoding
+        /// Frames of silence before the sound, for a DAW that can't be told where a clip goes.
+        var silence = 0
     }
 
     /// One of the new files, with some of the channels of the source, once it's converted to the format of the settings.
@@ -200,6 +202,13 @@ enum Renderer {
             try WAVWriter(url: $0.url, sampleRate: Int(output.sampleRate), channels: $0.channels, encoding: output.encoding, description: description, speakers: $0.speakers)
         }
         var length = 0
+        while length < output.silence {
+            try Task.checkCancellation()
+            let count = min(output.silence - length, Int(blockSize))
+            let block = silence(count, format: .float(sampleRate: output.sampleRate, channels: partsMap.gains.count))
+            for writer in writers { try writer.write(block) }
+            length += count
+        }
         while let buffer = try next() {
             try Task.checkCancellation()
             var first = 0
@@ -215,6 +224,13 @@ enum Renderer {
 
     private typealias Source = () throws -> AVAudioPCMBuffer?
     private static let blockSize: AVAudioFrameCount = 16384
+
+    private static func silence(_ frames: Int, format: AVAudioFormat) -> AVAudioPCMBuffer {
+        let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames))!
+        block.frameLength = block.frameCapacity
+        for channel in 0..<Int(format.channelCount) { block.floatChannelData![channel].initialize(repeating: 0, count: frames) }
+        return block
+    }
 
     /// The effects, without their latency, so that the clip stays in sync. After the sound, their tail goes on until it has been
     /// silent for half a second, or for as long as they say it can last.
@@ -255,9 +271,7 @@ enum Renderer {
                     ended = true
                     guard silenceLeft > 0 else { break }
                     let count = min(silenceLeft, Int(blockSize))
-                    block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))!
-                    block.frameLength = AVAudioFrameCount(count)
-                    for channel in 0..<Int(format.channelCount) { block.floatChannelData![channel].initialize(repeating: 0, count: count) }
+                    block = Renderer.silence(count, format: format)
                     silenceLeft -= count
                 }
                 effects.process(block)

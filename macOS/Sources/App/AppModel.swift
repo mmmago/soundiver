@@ -425,6 +425,8 @@ final class AppModel {
     var autoplays: Bool { didSet { UserDefaults.standard.set(autoplays, forKey: "autoplays") } }
     /// Clipping safety: the gain goes down to 0.5 dB under clipping when the newly selected sound would clip with it.
     var resetsClippingGain: Bool { didSet { UserDefaults.standard.set(resetsClippingGain, forKey: "resetsClippingGain") } }
+    /// The pitch slider goes back to its middle with each sound, its speed change too.
+    var resetsPitch: Bool { didSet { UserDefaults.standard.set(resetsPitch, forKey: "resetsPitch") } }
     /// The playhead of a newly selected sound goes past the silence at its start (`SoundOnset`).
     var skipsSilence: Bool { didSet { UserDefaults.standard.set(skipsSilence, forKey: "skipsSilence") } }
 
@@ -469,14 +471,14 @@ final class AppModel {
         }
     }
 
-    /// Where "Spot to" sends the sounds. Live and REAPER get Soundiver's companion script/extension as soon as chosen: they only read it at launch.
+    /// Where "Spot to" sends the sounds. Live, REAPER and Cubase get Soundiver's companion script/extension as soon as chosen: they only read it at launch.
     var spotTarget: SpotTarget {
         didSet {
             UserDefaults.standard.set(spotTarget.rawValue, forKey: "spotTarget")
             spotTarget.prepareExtension()
         }
     }
-    /// What to do in a DAW before it can take sounds (Ableton Live, Logic Pro, REAPER, Premiere Pro, SoundCraft).
+    /// What to do in a DAW before it can take sounds (Ableton Live, Logic Pro, REAPER, Cubase, Premiere Pro, SoundCraft).
     private(set) var spotSetup: SpotSetup?
     let spottedFiles: SpottedFilesKeeper
     var isShowingSpotSetup = false
@@ -625,6 +627,7 @@ final class AppModel {
         volume = UserDefaults.standard.double(forKey: "volume")
         autoplays = UserDefaults.standard.bool(forKey: "autoplays")
         skipsSilence = UserDefaults.standard.bool(forKey: "skipsSilence")
+        resetsPitch = UserDefaults.standard.bool(forKey: "resetsPitch")
         jumpSeconds = UserDefaults.standard.double(forKey: "jumpSeconds").clamped(Self.jumpLengths.lowerBound, Self.jumpLengths.upperBound)
         resetsClippingGain = UserDefaults.standard.bool(forKey: "resetsClippingGain")
         warnsAboutChannels = UserDefaults.standard.bool(forKey: "warnsAboutChannels")
@@ -696,7 +699,7 @@ final class AppModel {
             await loadTranscriptionLanguages()
             resumeTranscriptions()
         }
-        // Kept up to date for when Live or REAPER starts again.
+        // Kept up to date for when Live, REAPER or Cubase starts again.
         spotTarget.prepareExtension()
         refreshResults()
         resumeScans()
@@ -1438,6 +1441,10 @@ final class AppModel {
         next.pitchLine = PitchLine()
         next.pan = StereoPan()
         next.width = StereoWidth()
+        if resetsPitch {
+            next.semitones = 0
+            next.speedChange = SpeedChange()
+        }
         // Before it's heard, from the list's peak when there is one; the waveform tells the rest (MS, conversion, multi-mono).
         if resetsClippingGain, group == nil, let peak = newFile?.thumbnail?.peak, peak * next.linearGain > 1 {
             next.gain = min(next.gain, AudioSettings.gainBelowClipping(peak: peak))
@@ -2303,7 +2310,7 @@ final class AppModel {
         var message = error is CancellationError || Task.isCancelled ? "Stopped." : error.localizedDescription
         if case .sending(let done, let count) = spotStatus, count > 1 { message = "Sent \(done) of \(count). \(message)" }
         spotStatus = .failed(message)
-        if let setup = (error as? LiveError)?.setup ?? (error as? ReaperError)?.setup ?? (error as? LogicError)?.setup ?? (error as? PremiereError)?.setup ?? (error as? SoundCraftError)?.setup {
+        if let setup = (error as? LiveError)?.setup ?? (error as? ReaperError)?.setup ?? (error as? CubaseError)?.setup ?? (error as? LogicError)?.setup ?? (error as? PremiereError)?.setup ?? (error as? SoundCraftError)?.setup {
             spotSetup = setup
             isShowingSpotSetup = true
         }

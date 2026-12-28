@@ -9,6 +9,10 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Exclude from Database…", in the menu of a folder in the sidebar, leaves it out of its database, or all those selected with ⌘ or ⇧ (Ctrl or ⇧ on Windows). "Excluded Folders…", in the menu of the database, brings it back.
 - "Skip silence at the start", in Settings → Player, puts the playhead of a newly selected sound where it's first heard. ⇧Space plays from there whatever the setting.
 - Settings → Spot Settings shows the folder of the files sent to the DAWs and its size, and can use another one. The files can go to the Trash (the Recycle Bin on Windows) once a DAW is closed, for each DAW, or beyond a maximum size. They're all kept by default: the sessions use them.
+- On macOS, spot to Cubase (12 and later), on the selected audio track, at the cursor. Restart Cubase once after choosing it; Spot Settings says which two of its settings to change.
+- On macOS, a pencil for the clip gain and the pitch over the waveform: V while ⌘ or ⌥ is held takes it, or puts it away. ⌘-drag then draws the gain, ⌥-drag the pitch.
+- On macOS, "Reset the pitch with each sound", in Settings → Player, puts the pitch slider back to 0 when another sound is selected. Off by default.
+- On macOS, the button of the panel, at the right end of the list, stays visible in a small window, and "Metadata" and "Libraries" always take the click.
 - On macOS, "+ FX" opens on "All", without the Audio Units that are also installed as VST3. "Hide duplicate plug-ins", in Settings → Edit, shows them again.
 - On Windows, ticking "Don't warn me again" closed the dialog at once.
 - On Windows, what the keys held over a control or the waveform would change is shown before the click.

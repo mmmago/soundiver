@@ -50,7 +50,14 @@ struct KeyCommands: ViewModifier {
         }
         guard let window = event.window, window === model.window.fileTable?.window, window.attachedSheet == nil else { return false }
         if leavesWaveformOrSearch(event, in: window) { return true }
-        return model.keys.actions(for: event).contains { isAvailable($0, in: window) && perform($0, for: event) }
+        return model.keys.actions(for: event).contains { isAvailable($0, in: window) && perform($0, for: event) } || takesPencil(event, in: window)
+    }
+
+    /// V with ⌘ or ⌥ held over the waveform: the key that draws the clip gain, or the pitch. Neither can be changed.
+    private func takesPencil(_ event: NSEvent, in window: NSWindow) -> Bool {
+        let flags = event.modifierFlags.intersection(KeyShortcut.modifierMask)
+        guard flags == .command || flags == .option, event.charactersIgnoringModifiers?.lowercased() == "v", !(window.firstResponder is NSText), let waveform = model.window.waveform else { return false }
+        return event.isARepeat || waveform.togglePencil(flags: flags)
     }
 
     /// Return leaves the transcript's search field. ↑ and ↓ go from the waveform to the list, which then gets them. Neither can be changed.

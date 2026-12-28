@@ -22,6 +22,10 @@ struct PlayerSettingsView: View {
                     Text("Clipping safety")
                     Text("When a newly selected sound would clip with the gain, the gain goes down to 0.5 dB under clipping.")
                 }
+                Toggle(isOn: $model.resetsPitch) {
+                    Text("Reset the pitch with each sound")
+                    Text("The pitch slider goes back to 0 st, and to the normal speed, when another sound is selected. Otherwise, it stays where it is from one sound to the next.")
+                }
                 Toggle(isOn: $model.skipsSilence) {
                     Text("Skip silence at the start")
                     Text("The playhead of a newly selected sound goes to where it's first heard. \(model.keys[.playFromStart].map { "\($0.title) still plays" } ?? "“Play from Start” still plays") it from its very start. Only for listening: it's spotted whole.")

@@ -3,6 +3,9 @@ import SwiftUI
 struct FileListView: View {
     let model: AppModel
 
+    /// What its bar needs.
+    static let minWidth = 540.0
+
     var body: some View {
         let showsUniverse = model.universe.isShown
         VStack(spacing: 0) {

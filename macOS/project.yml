@@ -446,11 +446,12 @@ schemes:
         SoundiverTests: [test]
     test:
       targets: [SoundiverTests]
-      # The tests run inside the app: not on the real library, and not in the session open in Pro Tools, Live, REAPER, Premiere Pro or SoundCraft.
+      # The tests run inside the app: not on the real library, and not in the session open in Pro Tools, Live, REAPER, Cubase, Premiere Pro or SoundCraft.
       commandLineArguments:
         "-ptslPort 31499": true
         "-livePort 31498": true
         "-reaperPort 31497": true
         "-premierePort 31496": true
         "-soundcraftPort 31495": true
+        "-cubasePort SoundiverTests": true
         "-libraryPath /private/tmp/SoundiverTests/Library.sqlite": true

@@ -8,6 +8,9 @@ struct ContentView: View {
     /// `sidebarWidth` until the divider is placed, see `InitialSplitWidth`.
     @State private var sidebarMinWidth = sidebarWidth
 
+    /// The narrowest sidebar, list and panel side by side, with the lines between them: with less, the ends of both would go out of the window.
+    static let minWidth = 220 + 1 + FileListView.minWidth + 1 + AppModel.panelWidths.lowerBound
+
     var body: some View {
         VSplitView {
             HSplitView {
@@ -17,13 +20,14 @@ struct ContentView: View {
                 // The panel is beside the list, not a pane of the split view: opening it moves nothing else.
                 HStack(spacing: 0) {
                     FileListView(model: model)
-                        .frame(minWidth: 540, maxWidth: .infinity)
-                        .layoutPriority(1)
+                        .frame(minWidth: FileListView.minWidth, maxWidth: .infinity)
                     if model.isPanelShown {
                         PanelResizeHandle(width: $model.panelWidth, range: AppModel.panelWidths)
                             .zIndex(1)
+                        // As wide as it was made, or less in a window that is too small for it: nothing of the list goes out of it.
                         InfoPanel(model: model)
-                            .frame(width: model.panelWidth)
+                            .frame(minWidth: AppModel.panelWidths.lowerBound, maxWidth: model.panelWidth)
+                            .layoutPriority(1)
                     }
                 }
                 .layoutPriority(1)

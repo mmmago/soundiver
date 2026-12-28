@@ -13,7 +13,7 @@ struct SoundiverApp: App {
             switch startup {
             case .success(let model):
                 ContentView(model: model)
-                    .frame(minWidth: 940, minHeight: 540)
+                    .frame(minWidth: ContentView.minWidth, minHeight: 540)
             case .failure(let error):
                 ContentUnavailableView("Can't open the library", systemImage: "exclamationmark.triangle", description: Text(error.localizedDescription))
                     .frame(minWidth: 500, minHeight: 300)

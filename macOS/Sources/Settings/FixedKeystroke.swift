@@ -12,6 +12,7 @@ struct FixedKeystroke: Identifiable {
         FixedKeystroke(keys: "⌫", title: "Sampler: take the sounds of the selected tracks out"),
         FixedKeystroke(keys: "Esc", title: "Sampler: stop wiring an LFO or an ENV, or close its window"),
         FixedKeystroke(keys: "⌘Q", title: "Sampler: does nothing, so that its sounds aren't lost by accident"),
+        FixedKeystroke(keys: "⌘V ⌥V", title: "Mouse over the waveform: take the pencil, or put it away"),
         FixedKeystroke(keys: "↩", title: "From “Search transcript”, back to the waveform"),
         FixedKeystroke(keys: "Esc", title: "Empty a search field, then leave it"),
     ]
@@ -23,6 +24,7 @@ struct FixedKeystroke: Identifiable {
         FixedKeystroke(keys: "⇧-drag", title: "Waveform, on the clip gain or pitch line: move the part between two points, or the whole line past its ends"),
         FixedKeystroke(keys: "⌥-click", title: "Waveform: add a point on the pitch line, remove a point, or put a bent part of the clip gain line back straight"),
         FixedKeystroke(keys: "⇧-drag", title: "Waveform: move a point without changing its time"),
+        FixedKeystroke(keys: "⌘-drag, ⌥-drag", title: "Waveform, with the pencil: draw the clip gain, or the pitch (click: add a point there)"),
         FixedKeystroke(keys: "⌘-scroll", title: "Waveform and Universe: zoom"),
         FixedKeystroke(keys: "⇧-click", title: "Channel names: solo more than one"),
         FixedKeystroke(keys: "⌥-click", title: "Faders and sliders: reset"),
