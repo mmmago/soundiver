@@ -1,4 +1,5 @@
 import AppKit
+import os
 import Testing
 @testable import Soundiver
 
@@ -39,6 +40,20 @@ import Testing
         var whole = PencilStroke(frame: 0, height: 0.1)
         whole.go(to: 10_000, height: 0.2)
         #expect(whole.applied(to: line, edge: 240, in: 0...10_000).points.map(\.frame) == [0, 10_000])
+    }
+}
+
+@MainActor @Suite struct LineDrawingTests {
+    /// While a line is drawn, it's heard but no view is told: they'd lay out the whole window at each move of the mouse.
+    @Test func viewsHearOfALineOnceItsDrawn() throws {
+        let model = try AppModel(), told = OSAllocatedUnfairLock(initialState: false)
+        let line = ClipGain([.init(frame: 100, height: 0.5)]), pitch = PitchLine(Envelope([.init(frame: 200, height: -0.5)]))
+        withObservationTracking { _ = model.settings } onChange: { told.withLock { $0 = true } }
+        model.draw(DrawnLines(clipGain: line, pitch: pitch))
+        #expect(model.settings.clipGain == line && model.player.settings.clipGain == line && model.player.settings.pitchLine == pitch)
+        #expect(!told.withLock { $0 })
+        model.endDrawing()
+        #expect(told.withLock { $0 })
     }
 }
 

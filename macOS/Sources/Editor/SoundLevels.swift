@@ -6,7 +6,6 @@ final class SoundLevels {
     var channels = 0
     var waveform: WaveformData?
     var gain: Float = 1
-    var clipGain = ClipGain()
     /// The width, and the pan's level of each channel.
     var image = StereoImage()
     /// The left and right of the sampler since the last time, shown on `addedChannels`.
@@ -40,7 +39,8 @@ final class SoundLevels {
         lastFrame = frame
         // Backward when it's wound back like a tape.
         let heard = min(last, frame)...max(last, frame)
-        let gain = gain * clipGain.peak(in: Range(heard))
+        // The player's: it has the line while it's being drawn.
+        let gain = gain * player.settings.clipGain.peak(in: Range(heard))
         let sides = image.pan.levels(channels: waveform.channels.count)
         return waveform.channels.indices.map { channel in
             let bins = waveform.bins(of: channel, width: image.width)

@@ -638,8 +638,10 @@ final class WaveformNSView: NSView {
 
     private func setLine(_ line: Line, _ envelope: Envelope) {
         if line == .gain { clipGain = ClipGain(envelope) } else { pitchLine = PitchLine(envelope) }
-        model.drawnLines = DrawnLines(clipGain: clipGain, pitch: pitchLine)
-        needsDisplay = true
+        let lines = DrawnLines(clipGain: clipGain, pitch: pitchLine)
+        if lineDrag == nil { model.drawnLines = lines } else { model.draw(lines) }
+        // The waveform doesn't follow the pitch.
+        if line == .gain { needsDisplay = true }
         updateLineLayers()
     }
 
@@ -1011,6 +1013,7 @@ final class WaveformNSView: NSView {
                     setLine(drag.line, edited)
                 }
             }
+            model.endDrawing()
             model.recordLineEdit(from: linesBefore)
             lineHover = lineTarget(at: point, flags: event.modifierFlags)
             updateLineLayers()

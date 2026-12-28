@@ -12,10 +12,15 @@ struct TimeReadouts: View {
         Grid(alignment: .trailing, horizontalSpacing: Self.columnSpacing, verticalSpacing: Self.lineSpacing) {
             GridRow {
                 Text("Current").foregroundStyle(.secondary)
-                // The position isn't observable: it's read as often as it can be seen to change.
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !model.player.isPlaying)) { _ in
-                    Text(time(model.player.position ?? model.restingPlayhead))
-                }
+                // Over the longest it can be, not in the grid: otherwise the whole window was laid out again at each change, half of a core.
+                Text(time(model.frameCount))
+                    .hidden()
+                    .overlay(alignment: .trailing) {
+                        // The position isn't observable: it's read as often as it can be seen to change.
+                        TimelineView(.animation(minimumInterval: 1 / 30, paused: !model.player.isPlaying)) { _ in
+                            Text(time(model.player.position ?? model.restingPlayhead)).fixedSize()
+                        }
+                    }
             }
             TimeReadout(title: "In", text: time(portions.start ?? 0))
             TimeReadout(title: "Out", text: time(portions.end ?? 0))

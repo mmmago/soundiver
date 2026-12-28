@@ -8,7 +8,6 @@ struct LevelMeter: NSViewRepresentable {
     /// The channels from left to right, as on the waveform from top to bottom.
     let order: [Int]
     let gain: Float
-    let clipGain: ClipGain
     let image: StereoImage
     let isPlaying: Bool
     let style: MeterStyle
@@ -26,7 +25,7 @@ struct LevelMeter: NSViewRepresentable {
 
     func updateNSView(_ view: LevelMeterNSView, context: Context) {
         let sound = context.coordinator
-        (sound.channels, sound.waveform, sound.gain, sound.clipGain, sound.image) = (channels, waveform, gain, clipGain, image)
+        (sound.channels, sound.waveform, sound.gain, sound.image) = (channels, waveform, gain, image)
         (sound.added, sound.addedChannels) = (addedLevels, addedChannels)
         view.update(channels: channels, order: order, isPlaying: isPlaying, style: style, solo: solo)
     }

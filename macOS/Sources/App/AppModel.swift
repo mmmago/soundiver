@@ -327,6 +327,19 @@ final class AppModel {
         }
     }
 
+    /// The same at each move of the mouse while a line is dragged: heard at once, but the views only hear of it from `endDrawing`.
+    /// Many of them read `settings`: the whole window was laid out again each time, 17 to 33 ms, and the line lagged behind the mouse.
+    func draw(_ lines: DrawnLines) {
+        var next = settings
+        next.clipGain = lines.clipGain
+        next.pitchLine = lines.pitch
+        // Its `didSet` is there too: only the observers are left out.
+        _settings = next
+    }
+
+    /// Even when the last value is the one they were given: setting `settings` to what it already is tells nobody.
+    func endDrawing() { withMutation(keyPath: \.settings) {} }
+
     func clearClipGain() {
         let before = drawnLines
         settings.clipGain = ClipGain()

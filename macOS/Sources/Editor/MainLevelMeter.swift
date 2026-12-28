@@ -12,7 +12,7 @@ struct MainLevelMeter: View {
                    // Without a sound, the sampler has its own two bars, for as long as it has something to play.
                    channels: channels == 0 && sampler.tracks.contains { $0.sample != nil } ? 2 : channels,
                    waveform: model.waveform, order: model.waveform?.shownOrder(isNamed: !model.shownChannelNames.isEmpty) ?? [],
-                   gain: model.settings.linearGain, clipGain: model.settings.clipGain, image: model.settings.image,
+                   gain: model.settings.linearGain, image: model.settings.image,
                    isPlaying: model.player.isPlaying || isSamplerHeard, style: model.meterStyle,
                    // The solo is the sound's, not the sampler's.
                    solo: isSamplerHeard && !model.player.isPlaying ? [] : model.soloChannels,
