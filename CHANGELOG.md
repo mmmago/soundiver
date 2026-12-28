@@ -10,6 +10,7 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Skip silence at the start", in Settings → Player, puts the playhead of a newly selected sound where it's first heard. ⇧Space plays from there whatever the setting.
 - Settings → Spot Settings shows the folder of the files sent to the DAWs and its size, and can use another one. The files can go to the Trash (the Recycle Bin on Windows) once a DAW is closed, for each DAW, or beyond a maximum size. They're all kept by default: the sessions use them.
 - On macOS, spot to Cubase (12 and later), on the selected audio track, at the cursor. Restart Cubase once after choosing it; Spot Settings says which two of its settings to change.
+- On macOS, spot to DaVinci Resolve Studio (21.1 and later), at the playhead: each sound goes to the first audio track of its format that is free there, or to a new one. The free edition doesn't take sounds from other apps.
 - On macOS, a pencil for the clip gain and the pitch over the waveform: V while ⌘ or ⌥ is held takes it, or puts it away. ⌘-drag then draws the gain, ⌥-drag the pitch.
 - The lines over the waveform follow the mouse at once, also while a sound plays, and playing takes half as much of the processor.
 - On macOS, "Reset the pitch with each sound", in Settings → Player, puts the pitch slider back to 0 when another sound is selected. Off by default.

@@ -937,7 +937,7 @@ private final class MockReaperServer: @unchecked Sendable {
     }
 
     @Test func spotTargetsIncludeAllDAWs() {
-        #expect(SpotTarget.allCases == [.proTools, .abletonLive, .logicPro, .reaper, .cubase, .soundCraft, .premierePro])
+        #expect(SpotTarget.allCases == [.proTools, .abletonLive, .logicPro, .reaper, .cubase, .soundCraft, .daVinciResolve, .premierePro])
         #expect(SpotTarget.logicPro.title == "Logic Pro" && SpotTarget.reaper.title == "REAPER" && SpotTarget.cubase.title == "Cubase" && SpotTarget.premierePro.title == "Premiere Pro" && SpotTarget.soundCraft.title == "SoundCraft")
     }
 }

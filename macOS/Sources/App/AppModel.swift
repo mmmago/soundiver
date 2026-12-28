@@ -491,7 +491,7 @@ final class AppModel {
             spotTarget.prepareExtension()
         }
     }
-    /// What to do in a DAW before it can take sounds (Ableton Live, Logic Pro, REAPER, Cubase, Premiere Pro, SoundCraft).
+    /// What to do in a DAW before it can take sounds (Ableton Live, Logic Pro, REAPER, Cubase, DaVinci Resolve, Premiere Pro, SoundCraft).
     private(set) var spotSetup: SpotSetup?
     let spottedFiles: SpottedFilesKeeper
     var isShowingSpotSetup = false
@@ -2323,7 +2323,7 @@ final class AppModel {
         var message = error is CancellationError || Task.isCancelled ? "Stopped." : error.localizedDescription
         if case .sending(let done, let count) = spotStatus, count > 1 { message = "Sent \(done) of \(count). \(message)" }
         spotStatus = .failed(message)
-        if let setup = (error as? LiveError)?.setup ?? (error as? ReaperError)?.setup ?? (error as? CubaseError)?.setup ?? (error as? LogicError)?.setup ?? (error as? PremiereError)?.setup ?? (error as? SoundCraftError)?.setup {
+        if let setup = (error as? LiveError)?.setup ?? (error as? ReaperError)?.setup ?? (error as? CubaseError)?.setup ?? (error as? LogicError)?.setup ?? (error as? ResolveError)?.setup ?? (error as? PremiereError)?.setup ?? (error as? SoundCraftError)?.setup {
             spotSetup = setup
             isShowingSpotSetup = true
         }

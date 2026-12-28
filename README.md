@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/images/soundiver.webp" alt="Soundiver's window: categories at the left, the list of sounds with their waveforms, the metadata and artwork at the right, and the waveform of the selected sound at the bottom"></p>
 
-Soundiver finds a sound in your own folders and disks, lets you shape it, and sends it to your DAW: Pro Tools, Ableton Live, REAPER, Premiere Pro, SoundCraft, and Logic Pro and Cubase on the Mac. It runs on macOS and Windows. Your sound files stay where they are, and the changes you make to a sound are never written in them.
+Soundiver finds a sound in your own folders and disks, lets you shape it, and sends it to your DAW: Pro Tools, Ableton Live, REAPER, Premiere Pro, SoundCraft, and Logic Pro, Cubase and DaVinci Resolve Studio on the Mac. It runs on macOS and Windows. Your sound files stay where they are, and the changes you make to a sound are never written in them.
 
 ## Install
 
@@ -30,7 +30,7 @@ Only do this for an installer that comes from this page.
 3. Drag over the waveform to keep only a part of the sound. <kbd>⌘</kbd>-drag adds another one (<kbd>Ctrl</kbd> on Windows).
 4. Choose your DAW beside **Spot to**, then press <kbd>S</kbd>. The sound goes to the selected track, at the cursor.
 
-Ableton Live, REAPER, Cubase, Premiere Pro and SoundCraft may have to be restarted once before the first spot. Live also needs "Soundiver" chosen as a Control Surface in its settings, and Cubase two of its import settings changed: Soundiver says which.
+Ableton Live, REAPER, Cubase, Premiere Pro and SoundCraft may have to be restarted once before the first spot. Live also needs "Soundiver" chosen as a Control Surface in its settings, and Cubase two of its import settings changed: Soundiver says which. DaVinci Resolve has to be the Studio edition, 21.1 or later: the free one doesn't take sounds from other apps.
 
 ## Features
 
