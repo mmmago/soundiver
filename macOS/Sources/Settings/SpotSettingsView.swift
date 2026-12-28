@@ -55,7 +55,7 @@ struct SpotSettingsView: View {
             } else if model.spotTarget == .daVinciResolve {
                 LabeledContent {
                 } label: {
-                    Text("DaVinci Resolve Studio")
+                    Text("Resolve Studio")
                     Text("Needs DaVinci Resolve Studio 21.1 or later, with “External scripting using” on “Local”, in its Preferences › System › General. The free edition doesn't take sounds from other apps. Each sound goes to the first audio track of its format that is free at the playhead, or to a new one: lock the tracks where nothing should go. Sounds import into a “Soundiver” bin, as WAV files in the folder of the spotted files, below.")
                 }
             } else if model.spotTarget == .premierePro {

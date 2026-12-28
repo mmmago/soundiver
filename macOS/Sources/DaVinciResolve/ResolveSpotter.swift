@@ -19,7 +19,7 @@ enum ResolveSpotter {
     /// Any track that it would go to: they aren't chosen before the sound is ready.
     @concurrent static func selectedTracks(client: ResolveClient? = nil) async throws -> [SpotTrack] {
         let _: State = try await (client ?? .running()).send("state")
-        return [SpotTrack(name: "A track of DaVinci Resolve", id: "", channels: mostChannels)]
+        return [SpotTrack(name: "A track of Resolve Studio", id: "", channels: mostChannels)]
     }
 
     /// `sent` is told how many jobs are done. Returns the tracks that got something.

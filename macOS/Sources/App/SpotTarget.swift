@@ -13,7 +13,7 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         case .logicPro: "Logic Pro"
         case .reaper: "REAPER"
         case .cubase: "Cubase"
-        case .daVinciResolve: "DaVinci Resolve"
+        case .daVinciResolve: "Resolve Studio"
         case .premierePro: "Premiere Pro"
         case .soundCraft: "SoundCraft"
         }
@@ -59,7 +59,7 @@ enum SpotTarget: String, CaseIterable, Identifiable, Sendable {
         case .reaper: "In REAPER, “Save project as…” can copy all media in the project's folder."
         case .cubase: "In Cubase, “Prepare Archive”, in the Media menu, copies them in the project."
         case .logicPro: "Logic Pro copies audio files in the project when its Assets settings say so."
-        case .daVinciResolve: "In DaVinci Resolve, “Media Management” or “Export Project Archive” copies them with the project."
+        case .daVinciResolve: "In Resolve Studio, “Media Management” or “Export Project Archive” copies them with the project."
         case .premierePro: "In Premiere Pro, the Project Manager collects the files of a project."
         case .proTools, .soundCraft: ""
         }

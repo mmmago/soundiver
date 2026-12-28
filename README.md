@@ -74,7 +74,7 @@ Ableton Live, REAPER, Cubase, Premiere Pro and SoundCraft may have to be restart
 ## Upcoming
 
 - **AAX plug-ins for Pro Tools.** The Sampler and the Host are made as AAX too, but they still have to be approved and signed before the usual Pro Tools opens them. Until then, they only open in Pro Tools Developer. Spotting to Pro Tools doesn't need them: it already works.
-- **More software to spot to**, such as DaVinci Resolve. It needs thorough testing first.
+- **More software to spot to.** It needs thorough testing first.
 
 ## Pitch engines
 
