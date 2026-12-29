@@ -92,32 +92,35 @@ struct FileColumnChoices: Equatable, Sendable {
 
     // MARK: Before they could be chosen
 
-    /// Until 1.0, AppKit kept the order and the widths of the seven columns, and the sort, under this name: a table that nobody sees reads them, once.
-    private static let autosavedLayout = "FileList"
-
+    /// Until 1.0, AppKit kept the order and the widths of the seven columns, and the sort, under this name.
     @MainActor private static func adoptFormerLayout(_ defaults: UserDefaults) {
-        guard defaults === UserDefaults.standard, defaults.object(forKey: "NSTableView Columns v3 \(autosavedLayout)") != nil else { return }
+        guard defaults === UserDefaults.standard, let former = autosaved(as: "FileList") else { return }
+        FileColumnChoices(shown: former.columns.map(\.column)).save(to: defaults)
+        // The last one only took the room that was left.
+        for (column, width) in former.columns.dropLast() { saveWidth(width, of: column, in: defaults) }
+        if let sort = former.sort, defaults.object(forKey: "fileSort") == nil {
+            defaults.set(sort.rawValue, forKey: "fileSort")
+            defaults.set(!former.ascending, forKey: "fileSortDescending")
+        }
+    }
+
+    /// Read by a table that nobody sees. Its autosave is never turned off: AppKit would delete what it has saved.
+    @MainActor static func autosaved(as name: String) -> (columns: [(column: FileColumn, width: CGFloat)], sort: FileSort?, ascending: Bool)? {
+        guard UserDefaults.standard.object(forKey: "NSTableView Columns v3 \(name)") != nil else { return nil }
         let table = NSTableView()
         for column in FileColumn.standard {
             let tableColumn = NSTableColumn(identifier: .init(column.rawValue))
             tableColumn.width = column.width.ideal
             tableColumn.minWidth = column.width.min
             tableColumn.maxWidth = column.width.max
-            // Only then does AppKit give the sort back.
+            // Without them, AppKit doesn't give the sort back.
             if let sort = column.sort { tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: sort.rawValue, ascending: column.sortsAscending) }
             table.addTableColumn(tableColumn)
         }
-        table.autosaveName = autosavedLayout
+        table.autosaveName = name
         table.autosaveTableColumns = true
-        let columns = table.tableColumns.compactMap { column in FileColumn(rawValue: column.identifier.rawValue).map { ($0, column.width) } }
-        if let sort = table.sortDescriptors.first, let key = sort.key, FileSort(rawValue: key) != nil, defaults.object(forKey: "fileSort") == nil {
-            defaults.set(key, forKey: "fileSort")
-            defaults.set(!sort.ascending, forKey: "fileSortDescending")
-        }
-        table.autosaveTableColumns = false
-        table.autosaveName = nil
-        FileColumnChoices(shown: columns.map(\.0)).save(to: defaults)
-        // The last one only took the room that was left.
-        for (column, width) in columns.dropLast() { saveWidth(width, of: column, in: defaults) }
+        let sort = table.sortDescriptors.first
+        return (table.tableColumns.compactMap { column in FileColumn(rawValue: column.identifier.rawValue).map { ($0, column.width) } },
+                sort?.key.flatMap(FileSort.init), sort?.ascending ?? true)
     }
 }

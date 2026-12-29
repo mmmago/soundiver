@@ -67,6 +67,31 @@ import Testing
         #expect(FileColumnChoices.width(of: .take, in: defaults) == 140 && FileColumnChoices.width(of: .name, in: defaults) == FileColumn.name.width.ideal)
     }
 
+    /// The layout that AppKit saved until 1.0: its order, its widths and its sort are read, and it stays there.
+    @Test func readsTheLayoutSavedByAppKit() async throws {
+        let name = "FileColumnTests-\(UUID().uuidString)", defaults = UserDefaults.standard
+        func saved() -> [String] { defaults.dictionaryRepresentation().keys.filter { $0.hasSuffix(name) } }
+        defer { for key in saved() { defaults.removeObject(forKey: key) } }
+        #expect(FileColumnChoices.autosaved(as: name) == nil)
+        let table = NSTableView()
+        for column in FileColumn.standard.map(\.rawValue) + ["panel"] {
+            let tableColumn = NSTableColumn(identifier: .init(column))
+            tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: column, ascending: true)
+            table.addTableColumn(tableColumn)
+        }
+        table.autosaveName = name
+        table.autosaveTableColumns = true
+        table.moveColumn(3, toColumn: 1)
+        table.tableColumns[2].width = 333
+        table.sortDescriptors = [NSSortDescriptor(key: "description", ascending: false), NSSortDescriptor(key: "name", ascending: true)]
+        try await wait { saved().contains { $0.contains("Sort") } }
+        for _ in 0..<2 {
+            let former = try #require(FileColumnChoices.autosaved(as: name))
+            #expect(former.columns.map(\.column) == [.mark, .duration, .name, .waveform, .channels, .sampleRate, .description] && former.columns[2].width == 333)
+            #expect(former.sort == .description && !former.ascending)
+        }
+    }
+
     /// What is only in the files is read once a column needs it, kept, and sorted by.
     @Test func columnsReadTheFiles() async throws {
         let scratch = try Scratch()
