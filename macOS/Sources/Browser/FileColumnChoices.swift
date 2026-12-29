@@ -92,7 +92,7 @@ struct FileColumnChoices: Equatable, Sendable {
 
     // MARK: Before they could be chosen
 
-    /// Until 1.0, AppKit kept the order and the widths of the seven columns under this name: a table that nobody sees reads them, once.
+    /// Until 1.0, AppKit kept the order and the widths of the seven columns, and the sort, under this name: a table that nobody sees reads them, once.
     private static let autosavedLayout = "FileList"
 
     @MainActor private static func adoptFormerLayout(_ defaults: UserDefaults) {
@@ -108,6 +108,10 @@ struct FileColumnChoices: Equatable, Sendable {
         table.autosaveName = autosavedLayout
         table.autosaveTableColumns = true
         let columns = table.tableColumns.compactMap { column in FileColumn(rawValue: column.identifier.rawValue).map { ($0, column.width) } }
+        if let sort = table.sortDescriptors.first, let key = sort.key, FileSort(rawValue: key) != nil, defaults.object(forKey: "fileSort") == nil {
+            defaults.set(key, forKey: "fileSort")
+            defaults.set(!sort.ascending, forKey: "fileSortDescending")
+        }
         table.autosaveTableColumns = false
         table.autosaveName = nil
         FileColumnChoices(shown: columns.map(\.0)).save(to: defaults)
