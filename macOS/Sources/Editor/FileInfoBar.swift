@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The name of the file and where it is, and how the last spot went.
+/// The name of the file and where it is, how the last spot went, and the search of what is said in the soloed channel, with its language.
 struct FileInfoBar: View {
     let model: AppModel
-    /// From the right end of the waveform to the right of the bar: the transcription's language ends where the waveform ends.
+    /// From the right end of the waveform to the right of the bar: the search ends where the waveform ends.
     var waveformTrailingInset: CGFloat = 0
 
     var body: some View {
@@ -38,10 +38,12 @@ struct FileInfoBar: View {
             }
             Spacer(minLength: 12)
             SpotStatusView(model: model)
-            if model.transcription.source != nil {
-                TranscriptStatusView(model: model)
-                    .padding(.trailing, waveformTrailingInset)
+            if model.transcription.source != nil, let language = model.transcription.language {
+                TranscriptLanguageMenu(model: model, language: language)
+                    .controlSize(.small)
             }
+            TranscriptSearchField(model: model)
+                .padding(.trailing, waveformTrailingInset)
         }
     }
 }

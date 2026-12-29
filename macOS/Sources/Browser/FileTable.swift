@@ -4,6 +4,8 @@ import SwiftUI
 struct FileTable: NSViewRepresentable {
     let model: AppModel
     let version: Int
+    /// Those shown, from left to right.
+    let columns: [FileColumn]
     let accentColor: RGBColor?
     let waveColor: RGBColor?
     /// 1 is `rowHeight`.
@@ -11,7 +13,7 @@ struct FileTable: NSViewRepresentable {
     let isPanelShown: Bool
 
     static let rowHeight: CGFloat = 24
-    /// The last column: a square in the header, with the panel's button (`FileTableHeaderView`). Not a `FileColumn`: its cells are empty.
+    /// The last column: two squares in the header, with the button of the columns and the panel's (`FileTableHeaderView`). Not a `FileColumn`: its cells are empty.
     static let panelColumn = NSUserInterfaceItemIdentifier("panel")
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model) }
@@ -24,43 +26,20 @@ struct FileTable: NSViewRepresentable {
         table.allowsTypeSelect = false
         table.allowsMultipleSelection = true
         table.allowsColumnReordering = true
-        // The column before the panel's square takes the room that is left (`fitColumns`), as the last column would.
+        // The column before the panel's squares takes the room that is left (`fitColumns`), as the last column would.
         table.columnAutoresizingStyle = .noColumnAutoresizing
         let header = FileTableHeaderView(frame: table.headerView?.frame ?? NSRect(x: 0, y: 0, width: 100, height: 28))
         header.togglePanel = { [weak model] in model?.isPanelShown.toggle() }
         table.headerView = header
         table.dataSource = context.coordinator
         table.delegate = context.coordinator
-        for column in FileColumn.allCases {
-            let tableColumn = NSTableColumn(identifier: .init(column.rawValue))
-            tableColumn.title = column.title
-            tableColumn.width = column.width.ideal
-            tableColumn.minWidth = column.width.min
-            tableColumn.maxWidth = column.width.max
-            if column == .mark {
-                tableColumn.headerCell.alignment = .center
-                tableColumn.headerToolTip = "Marked files"
-            }
-            if column.isNumeric { tableColumn.headerCell.alignment = .right }
-            if let sort = column.sort { tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: sort.rawValue, ascending: column.sortsAscending) }
-            table.addTableColumn(tableColumn)
-        }
-        let square = NSTableColumn(identifier: Self.panelColumn)
-        square.title = ""
-        square.width = header.frame.height
-        square.minWidth = header.frame.height
-        square.maxWidth = header.frame.height
-        square.resizingMask = []
-        table.addTableColumn(square)
-        table.sortDescriptors = [NSSortDescriptor(key: model.sort.rawValue, ascending: model.sortAscending)]
-        table.autosaveName = "FileList"
-        table.autosaveTableColumns = true
-        // A layout saved before there were marks puts them last.
-        let marks = table.column(withIdentifier: .init(FileColumn.mark.rawValue))
-        if marks > 0 { table.moveColumn(marks, toColumn: 0) }
-        // And the panel's square anywhere but last.
-        let squareIndex = table.column(withIdentifier: Self.panelColumn)
-        if squareIndex >= 0, squareIndex != table.numberOfColumns - 1 { table.moveColumn(squareIndex, toColumn: table.numberOfColumns - 1) }
+        let squares = NSTableColumn(identifier: Self.panelColumn)
+        squares.title = ""
+        squares.minWidth = 2 * header.frame.height
+        squares.maxWidth = 2 * header.frame.height
+        squares.width = 2 * header.frame.height
+        squares.resizingMask = []
+        table.addTableColumn(squares)
         // Dragged out as the sounds' own files, only ever copied: a move would take a sound out of its database.
         table.setDraggingSourceOperationMask(.copy, forLocal: false)
         table.setDraggingSourceOperationMask([], forLocal: true)
@@ -71,6 +50,8 @@ struct FileTable: NSViewRepresentable {
         menu.delegate = context.coordinator
         table.menu = menu
         context.coordinator.table = table
+        context.coordinator.columnsButton = FileColumnsButton(model: model, header: header)
+        context.coordinator.setColumns(columns)
         model.window.fileTable = table
         model.fileChanged = { [weak coordinator = context.coordinator] in coordinator?.refresh($0) }
         model.filesAvailabilityChanged = { [weak coordinator = context.coordinator] in coordinator?.refreshAvailability() }
@@ -87,6 +68,7 @@ struct FileTable: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.setColumns(columns)
         context.coordinator.setRowHeight((Self.rowHeight * rowScale).rounded())
         context.coordinator.update(to: version, accentColor: accentColor, waveColor: waveColor)
         (context.coordinator.table?.headerView as? FileTableHeaderView)?.show(isOn: isPanelShown, accentColor: accentColor?.nsColor)
@@ -95,6 +77,9 @@ struct FileTable: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
         let model: AppModel
         weak var table: NSTableView?
+        var columnsButton: FileColumnsButton?
+        /// While the columns are being put in place: what the table says of them isn't the user's doing.
+        private var isArranging = false
         private var version = -1
         private var accentColor: RGBColor?
         private var waveColor: RGBColor?
@@ -137,6 +122,58 @@ struct FileTable: NSViewRepresentable {
                     }
                 }
             }
+        }
+
+        /// The columns shown, in the table.
+        private var shownColumns: [FileColumn] { table?.tableColumns.compactMap { FileColumn(rawValue: $0.identifier.rawValue) } ?? [] }
+
+        /// Shows these, in this order, before the panel's squares. Those that stay keep their cells.
+        func setColumns(_ columns: [FileColumn]) {
+            guard let table, columns != shownColumns else { return }
+            isArranging = true
+            for tableColumn in table.tableColumns {
+                if let column = FileColumn(rawValue: tableColumn.identifier.rawValue), !columns.contains(column) { table.removeTableColumn(tableColumn) }
+            }
+            for (index, column) in columns.enumerated() {
+                var place = table.column(withIdentifier: .init(column.rawValue))
+                if place < 0 {
+                    place = table.numberOfColumns
+                    table.addTableColumn(Self.makeColumn(column))
+                }
+                if place != index { table.moveColumn(place, toColumn: index) }
+            }
+            // The arrow of the sort is only drawn on the columns that are there when it's set.
+            isReloading = true
+            table.sortDescriptors = []
+            table.sortDescriptors = [NSSortDescriptor(key: model.sort.rawValue, ascending: model.sortAscending)]
+            isReloading = false
+            isArranging = false
+            resetWidths()
+            (table.headerView as? FileTableHeaderView)?.placeButtons()
+        }
+
+        private static func makeColumn(_ column: FileColumn) -> NSTableColumn {
+            let tableColumn = NSTableColumn(identifier: .init(column.rawValue))
+            tableColumn.title = column.title
+            tableColumn.minWidth = column.width.min
+            tableColumn.maxWidth = column.width.max
+            tableColumn.width = FileColumnChoices.width(of: column)
+            tableColumn.headerToolTip = column == .mark ? "Marked files" : column.help.isEmpty ? nil : column.help
+            if column == .mark { tableColumn.headerCell.alignment = .center }
+            if column.isNumeric { tableColumn.headerCell.alignment = .right }
+            if let sort = column.sort { tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: sort.rawValue, ascending: column.sortsAscending) }
+            return tableColumn
+        }
+
+        /// Each as wide as the user made it, then the last one takes the room that is left: it may not be the one that did.
+        private func resetWidths() {
+            guard let table else { return }
+            isArranging = true
+            for tableColumn in table.tableColumns {
+                if let column = FileColumn(rawValue: tableColumn.identifier.rawValue) { tableColumn.width = FileColumnChoices.width(of: column) }
+            }
+            isArranging = false
+            fitColumns()
         }
 
         /// The selected row stays where it is on screen, or else the one at the top.
@@ -220,7 +257,10 @@ struct FileTable: NSViewRepresentable {
                 return view
             }
             let cell = tableView.makeView(withIdentifier: tableColumn.identifier, owner: nil) as? NSTableCellView ?? makeCell(column, tableColumn.identifier)
-            cell.textField?.stringValue = column.text(for: file)
+            let text = model.text(of: column, for: file)
+            cell.textField?.stringValue = text
+            cell.toolTip = FileColumn.standard.contains(column) || text.isEmpty ? nil : text
+            if column.isInFile { model.needsDetails(file) }
             return cell
         }
 
@@ -230,7 +270,7 @@ struct FileTable: NSViewRepresentable {
             let label = NSTextField(labelWithString: "")
             label.lineBreakMode = .byTruncatingTail
             label.alignment = column.isNumeric ? .right : .left
-            label.font = column.isNumeric ? .monospacedDigitSystemFont(ofSize: 12, weight: .regular) : .systemFont(ofSize: 12)
+            label.font = column.hasMonospacedDigits ? .monospacedDigitSystemFont(ofSize: 12, weight: .regular) : .systemFont(ofSize: 12)
             label.textColor = .secondaryLabelColor
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             label.translatesAutoresizingMaskIntoConstraints = false
@@ -259,29 +299,38 @@ struct FileTable: NSViewRepresentable {
             model.sort(by: sort, ascending: descriptor.ascending)
         }
 
-        /// The marks stay on the left, the panel's square on the right.
+        /// The marks stay on the left, the panel's squares on the right.
         func tableView(_ tableView: NSTableView, shouldReorderColumn columnIndex: Int, toColumn newColumnIndex: Int) -> Bool {
             let identifier = tableView.tableColumns[columnIndex].identifier
-            return identifier.rawValue != FileColumn.mark.rawValue && identifier != FileTable.panelColumn && newColumnIndex != 0
+            return identifier.rawValue != FileColumn.mark.rawValue && identifier != FileTable.panelColumn
+                && (newColumnIndex != 0 || tableView.tableColumns[0].identifier.rawValue != FileColumn.mark.rawValue)
                 && newColumnIndex < tableView.numberOfColumns - 1
         }
 
+        /// Resized by the user, a column keeps its width, but for the last one, which has the room that is left.
         func tableViewColumnDidResize(_ notification: Notification) {
+            guard !isArranging, !isFitting else { return }
+            if model.isAtHome, let table, let tableColumn = notification.userInfo?["NSTableColumn"] as? NSTableColumn, let column = FileColumn(rawValue: tableColumn.identifier.rawValue),
+               table.numberOfColumns >= 2, tableColumn !== table.tableColumns[table.numberOfColumns - 2] {
+                FileColumnChoices.saveWidth(tableColumn.width, of: column)
+            }
             fitColumns()
-            (table?.headerView as? FileTableHeaderView)?.placeButton()
+            (table?.headerView as? FileTableHeaderView)?.placeButtons()
         }
 
         func tableViewColumnDidMove(_ notification: Notification) {
-            fitColumns()
-            (table?.headerView as? FileTableHeaderView)?.placeButton()
+            guard !isArranging else { return }
+            model.fileColumns.reorder(shownColumns)
+            resetWidths()
+            (table?.headerView as? FileTableHeaderView)?.placeButtons()
         }
 
         @objc func clipViewResized() {
             fitColumns()
-            (table?.headerView as? FileTableHeaderView)?.placeButton()
+            (table?.headerView as? FileTableHeaderView)?.placeButtons()
         }
 
-        /// The column before the panel's square takes the room that is left, down to its minimum: the columns end at the right edge,
+        /// The column before the panel's squares takes the room that is left, down to its minimum: the columns end at the right edge,
         /// or the list scrolls sideways.
         private func fitColumns() {
             guard !isFitting, let table, let clipView = table.enclosingScrollView?.contentView, table.numberOfColumns >= 2 else { return }
@@ -405,7 +454,7 @@ struct FileTable: NSViewRepresentable {
             guard let table, let file = model.file(at: table.clickedRow) else { return }
             add(file.isMarked ? "Remove Mark" : "Mark", #selector(toggleMark), to: menu)
             add("Rename", #selector(renameFile), to: menu)
-            add("Edit Description", #selector(editDescription), to: menu)
+            if table.column(withIdentifier: .init(FileColumn.description.rawValue)) >= 0 { add("Edit Description", #selector(editDescription), to: menu) }
             if file.hasCustomDescription { add("Use the Description of the File", #selector(resetDescription), to: menu) }
             addCategorySubmenu(for: file, to: menu)
             menu.addItem(.separator())

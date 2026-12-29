@@ -14,7 +14,7 @@ struct FileListView: View {
                 BrowserTabBar(model: model)
             }
             // Stays behind the universe: the selection, the keys and the scroll position stay as they are.
-            FileTable(model: model, version: model.resultsVersion, accentColor: model.effectiveAccentColor, waveColor: model.effectiveWaveformColor,
+            FileTable(model: model, version: model.resultsVersion, columns: model.fileColumns.shown, accentColor: model.effectiveAccentColor, waveColor: model.effectiveWaveformColor,
                       rowScale: model.fileRowScale, isPanelShown: model.isPanelShown)
                 .overlay {
                     if model.results.isEmpty, !model.searchText.isEmpty || !model.activeTranscriptText.isEmpty {

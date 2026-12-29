@@ -9,7 +9,7 @@ struct WaveformPanel: View {
                        waveColor: model.effectiveWaveformColor, highlightColor: model.effectiveWaveformHighlightColor,
                        channelNames: model.shownChannelNames, solo: model.soloChannels,
                        transcript: model.transcription.source == nil ? nil : model.transcription.transcript,
-                       passages: model.shownPassages,
+                       passages: model.shownPassages, heightZoom: model.waveformZoom, showsLines: model.showsLines,
                        showsSpectrogram: model.showsSpectrogram, spectrogramTint: model.effectiveSpectrogramColor, spectrogramOpacity: model.spectrogramOpacity)
             .clipShape(.rect(cornerRadius: 6))
 

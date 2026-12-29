@@ -45,7 +45,7 @@ struct AppearanceSettingsView: View {
                         .frame(width: 44, alignment: .trailing)
                 }
             }
-            .help("The spectrogram is shown behind the waveform with the button at its bottom right.")
+            .help("The spectrogram is shown behind the waveform with the button under its right end.")
             WaveformPreview(waveColor: model.effectiveWaveformColor, highlightColor: model.effectiveWaveformHighlightColor,
                             spectrogramTint: model.effectiveSpectrogramColor, spectrogramOpacity: model.spectrogramOpacity)
         }

@@ -1,27 +1,36 @@
 import AppKit
 
-/// The header of the file list, with the panel's button in a square at the right end of what is seen of it: over `FileTable.panelColumn`, or over the
-/// other columns when they don't all fit, whatever the width of the list and wherever it's scrolled.
+/// The header of the file list, with two buttons in squares at the right end of what is seen of it, that of the columns and that of the panel: over
+/// `FileTable.panelColumn`, or over the other columns when they don't all fit, whatever the width of the list and wherever it's scrolled.
 final class FileTableHeaderView: NSTableHeaderView {
-    private let panelButton = NSButton()
+    private let columnsButton = NSButton(), panelButton = NSButton()
+    var chooseColumns: () -> Void = {}
     var togglePanel: () -> Void = {}
+    /// Both squares.
+    private var buttonsFrame = NSRect.zero
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        panelButton.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: "Panel")?
-            .withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
-        panelButton.isBordered = false
-        panelButton.imagePosition = .imageOnly
-        panelButton.target = self
-        panelButton.action = #selector(clicked)
-        addSubview(panelButton)
+        for (button, symbol, title, action) in [(columnsButton, "slider.horizontal.3", "Columns", #selector(columnsClicked)), (panelButton, "sidebar.right", "Panel", #selector(panelClicked))] {
+            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+            button.isBordered = false
+            button.imagePosition = .imageOnly
+            button.target = self
+            button.action = action
+            addSubview(button)
+        }
+        columnsButton.contentTintColor = .secondaryLabelColor
+        columnsButton.toolTip = "Choose the columns of the list, or one of their presets"
+        columnsButton.setAccessibilityLabel("Columns")
         show(isOn: false, accentColor: nil)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Lit while the panel is shown.
+    var columnsButtonFrame: NSRect { columnsButton.frame }
+
+    /// The panel's button is lit while it's shown.
     func show(isOn: Bool, accentColor: NSColor?) {
         panelButton.contentTintColor = isOn ? accentColor ?? .controlAccentColor : .secondaryLabelColor
         panelButton.toolTip = isOn ? "Hide the panel" : "Show the panel: the metadata of the sound, and the libraries"
@@ -29,36 +38,38 @@ final class FileTableHeaderView: NSTableHeaderView {
     }
 
     /// Over the panel's column, or as far right as the list is seen.
-    func placeButton() {
+    func placeButtons() {
         guard let tableView else { return }
         let index = tableView.column(withIdentifier: FileTable.panelColumn)
+        columnsButton.isHidden = index < 0
         panelButton.isHidden = index < 0
         guard index >= 0 else { return }
         var rect = headerRect(ofColumn: index)
         let right = superview?.bounds.maxX ?? bounds.maxX
         rect.origin.x = min(rect.minX, right - rect.width)
-        guard panelButton.frame != rect else { return }
-        panelButton.frame = rect
+        guard buttonsFrame != rect else { return }
+        buttonsFrame = rect
+        (columnsButton.frame, panelButton.frame) = rect.divided(atDistance: rect.width / 2, from: .minXEdge)
         needsDisplay = true
     }
 
-    /// Under the button, the end of the header, where its column is, in place of the titles that are there.
+    /// Under the buttons, the end of the header, where their column is, in place of the titles that are there.
     override func draw(_ dirtyRect: NSRect) {
-        let index = tableView?.column(withIdentifier: FileTable.panelColumn) ?? -1, button = panelButton.frame
-        let end = index < 0 ? button : headerRect(ofColumn: index)
-        guard end.minX > button.minX + 0.5, let context = NSGraphicsContext.current?.cgContext else { return super.draw(dirtyRect) }
+        let index = tableView?.column(withIdentifier: FileTable.panelColumn) ?? -1, buttons = buttonsFrame
+        let end = index < 0 ? buttons : headerRect(ofColumn: index)
+        guard end.minX > buttons.minX + 0.5, let context = NSGraphicsContext.current?.cgContext else { return super.draw(dirtyRect) }
         context.saveGState()
-        context.clip(to: NSRect(x: bounds.minX, y: bounds.minY, width: button.minX - bounds.minX, height: bounds.height))
+        context.clip(to: NSRect(x: bounds.minX, y: bounds.minY, width: buttons.minX - bounds.minX, height: bounds.height))
         super.draw(dirtyRect)
         context.restoreGState()
         context.saveGState()
-        context.clip(to: button)
-        context.translateBy(x: button.minX - end.minX, y: 0)
+        context.clip(to: buttons)
+        context.translateBy(x: buttons.minX - end.minX, y: 0)
         super.draw(end)
         context.restoreGState()
     }
 
-    /// Scrolled sideways, or made wider or narrower: the button stays at the right end.
+    /// Scrolled sideways, or made wider or narrower: the buttons stay at the right end.
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
         for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
@@ -67,20 +78,22 @@ final class FileTableHeaderView: NSTableHeaderView {
         }
         superview?.postsBoundsChangedNotifications = true
         superview?.postsFrameChangedNotifications = true
-        placeButton()
+        placeButtons()
     }
 
-    @objc private func seenPartChanged() { placeButton() }
+    @objc private func seenPartChanged() { placeButtons() }
 
     override func layout() {
         super.layout()
-        placeButton()
+        placeButtons()
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         super.resizeSubviews(withOldSize: oldSize)
-        placeButton()
+        placeButtons()
     }
 
-    @objc private func clicked() { togglePanel() }
+    @objc private func columnsClicked() { chooseColumns() }
+
+    @objc private func panelClicked() { togglePanel() }
 }

@@ -644,7 +644,7 @@ private func render(_ source: URL, frames: Range<Int>, settings: AudioSettings, 
 }
 
 /// Adds a chunk at the end of a WAV, after its audio, where recorders and libraries often put theirs.
-private func append(chunk id: String, _ body: Data, to url: URL) throws {
+func append(chunk id: String, _ body: Data, to url: URL) throws {
     var data = try Data(contentsOf: url)
     var chunk = Data(id.utf8)
     withUnsafeBytes(of: UInt32(body.count).littleEndian) { chunk.append(contentsOf: $0) }
@@ -1272,13 +1272,19 @@ private final class MockPremiereServer: @unchecked Sendable {
         #expect(model.redoEdit() && model.redoEdit() && model.settings.gain == 6 && model.settings.semitones == 3)
     }
 
-    /// Delete takes the points of both lines out of the selected portions, in one step to undo; without any there, it does nothing.
+    /// Delete takes the points of both lines out of the selected portions, in one step to undo; without any there, or while the lines are hidden, it does nothing.
     @MainActor @Test func deletesLinePointsInPortions() throws {
         let model = try AppModel()
+        let saved = model.showsLines
+        defer { model.showsLines = saved }
+        model.showsLines = true
         model.settings.clipGain = ClipGain([.init(frame: 100, height: 0.5), .init(frame: 500, height: -0.5), .init(frame: 900, height: 0)])
         model.settings.pitchLine = PitchLine([.init(frame: 450, height: 0.25), .init(frame: 1200, height: 0.25)])
         #expect(!model.deleteLinePointsInPortions())
         model.portions = Portions([400..<600, 1100..<1300])
+        model.showsLines = false
+        #expect(!model.deleteLinePointsInPortions())
+        model.showsLines = true
         #expect(model.deleteLinePointsInPortions())
         #expect(model.settings.clipGain.points.map(\.frame) == [100, 900] && model.settings.pitchLine.isEmpty)
         #expect(!model.deleteLinePointsInPortions())
@@ -2437,9 +2443,7 @@ final class KeyWindow: NSWindow {
         // From the top: L C R Ls Rs LFE.
         let height = (view.bounds.height - 18) / 6
         func clickBadge(lane: Int, shift: Bool = false) {
-            // The last one is left of the spectrogram's button.
-            let x = 986 - (lane == 5 ? WaveformNSView.spectrogramButtonArea.width : 0)
-            let event = NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: x, y: view.bounds.height - 18 - (CGFloat(lane) + 0.5) * height),
+            let event = NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: 986, y: view.bounds.height - 18 - (CGFloat(lane) + 0.5) * height),
                                            modifierFlags: shift ? .shift : [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                            context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
             view.mouseDown(with: event)
@@ -3483,8 +3487,9 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
         model.player.stop()
         try await wait { model.waveform != nil }
         model.transcription.show(TranscriptSource(url: file.url, channel: 1, fileID: file.id), language: "fr_BE")
+        // Always there, but it only takes the keyboard once there's something to search.
         func find(_ view: NSView) -> NSTextField? {
-            if let field = view as? NSTextField, field.isEditable, field.placeholderString == "Search transcript" || field.stringValue == "mot" { return field }
+            if let field = view as? NSTextField, field.isEditable, field.isEnabled, field.placeholderString == "Search transcript" || field.stringValue == "mot" { return field }
             return view.subviews.lazy.compactMap(find).first
         }
         try await wait { window.contentView.flatMap(find) != nil }
@@ -3720,7 +3725,7 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
         }
         _ = try sqlite("DROP TABLE transcripts; DROP TABLE transcribed; DROP TABLE transcripts_search; ALTER TABLE databases DROP COLUMN transcription; CREATE TABLE transcripts(file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE, words TEXT); INSERT INTO transcripts VALUES(\(id), '[]'); PRAGMA user_version = 7;")
         let store = try LibraryStore(location: location)
-        #expect(try sqlite("SELECT count(*) FROM transcripts; PRAGMA user_version;") == "0\n10")
+        #expect(try sqlite("SELECT count(*) FROM transcripts; PRAGMA user_version;") == "0\n11")
         #expect(try store.transcriptLanguage(of: id) == "en_GB")
         #expect(try store.files([id]).count == 1)
     }

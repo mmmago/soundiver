@@ -128,6 +128,14 @@ final class AppModel {
     private(set) var foundPassages: [Int: Portions] = [:]
     private(set) var sort = FileSort.name
     private(set) var sortAscending = true
+    /// The columns of the file list, and their presets.
+    var fileColumns: FileColumnChoices {
+        didSet {
+            guard fileColumns != oldValue else { return }
+            if savesVolume { fileColumns.save() }
+            if fileColumns.shown.contains(where: \.isInFile) != oldValue.shown.contains(where: \.isInFile) { startDetails() }
+        }
+    }
 
     private(set) var results: [Int64] = []
     private(set) var resultsVersion = 0
@@ -235,6 +243,7 @@ final class AppModel {
     let window = WindowCommands()
     @ObservationIgnored let store: LibraryStore
     @ObservationIgnored private var thumbnails: ThumbnailQueue!
+    @ObservationIgnored private var details: DetailsQueue!
     @ObservationIgnored private var cache: [Int64: SoundFile] = [:]
     @ObservationIgnored private var lastRefresh = ContinuousClock.now
     @ObservationIgnored private var searchTask: Task<Void, Never>?
@@ -251,6 +260,8 @@ final class AppModel {
     private(set) var multiMono: MultiMonoGroup?
     private(set) var waveform: WaveformData?
     private(set) var waveformError: String?
+    /// How high the waveform is drawn: only seen, and back to 100% with each sound.
+    var waveformZoom = WaveformZoom()
     /// Where playback starts when there is no selection.
     var cursor = 0
     /// Where ← and →, or ⇧← and ⇧→, left the playhead in the selected portions: playback starts there. nil: at their start.
@@ -353,9 +364,9 @@ final class AppModel {
     }
 
     /// Removes the points of both lines that are in the selected portions, in one step to undo. false when there is none: then
-    /// the key does what it does elsewhere.
+    /// the key does what it does elsewhere. Nor while they're hidden.
     func deleteLinePointsInPortions() -> Bool {
-        guard !portions.isEmpty else { return false }
+        guard showsLines, !portions.isEmpty else { return false }
         let before = drawnLines
         let after = DrawnLines(clipGain: ClipGain(before.clipGain.envelope.removing(in: portions)),
                                pitch: PitchLine(before.pitch.envelope.removing(in: portions)))
@@ -522,6 +533,8 @@ final class AppModel {
     var effectiveAccentColor: RGBColor { accentColor ?? .defaultAccent }
     var effectiveWaveformColor: RGBColor { waveformColor ?? .defaultWaveform }
     var effectiveWaveformHighlightColor: RGBColor { waveformHighlightColor ?? .defaultWaveformHighlight }
+    /// The clip gain and pitch lines over the big waveform, shown or hidden with `LinesButton`. What they do is heard either way.
+    var showsLines: Bool { didSet { UserDefaults.standard.set(showsLines, forKey: "showsLines") } }
     /// The spectrogram behind the big waveform, shown or hidden with `SpectrogramButton`.
     var showsSpectrogram: Bool { didSet { UserDefaults.standard.set(showsSpectrogram, forKey: "showsSpectrogram") } }
     /// Custom tint of the spectrogram; `nil` uses `RGBColor.defaultSpectrogram`.
@@ -664,6 +677,7 @@ final class AppModel {
         waveformColor = RGBColor.load(forKey: "waveformColor").flatMap { $0.isClose(to: .defaultWaveform) ? nil : $0 }
         waveformHighlightColor = RGBColor.load(forKey: "waveformHighlightColor").flatMap { $0.isClose(to: .defaultWaveformHighlight) ? nil : $0 }
         meterStyle = UserDefaults.standard.string(forKey: "meterStyle").flatMap(MeterStyle.init) ?? .classic
+        showsLines = UserDefaults.standard.bool(forKey: "showsLines")
         showsSpectrogram = UserDefaults.standard.bool(forKey: "showsSpectrogram")
         spectrogramColor = RGBColor.load(forKey: "spectrogramColor").flatMap { $0.isClose(to: .defaultSpectrogram) ? nil : $0 }
         let spectrogramOpacity = UserDefaults.standard.object(forKey: "spectrogramOpacity") as? Double ?? Self.defaultSpectrogramOpacity
@@ -676,9 +690,15 @@ final class AppModel {
         let panelWidth = UserDefaults.standard.double(forKey: "panelWidth")
         self.panelWidth = panelWidth == 0 ? Self.panelWidths.lowerBound : min(max(panelWidth, Self.panelWidths.lowerBound), Self.panelWidths.upperBound)
         metadataFields = MetadataFieldChoices.load()
+        fileColumns = FileColumnChoices.load()
         hiddenLibraries = HiddenLibraries.load()
         NSApplication.shared.appearance = appearanceMode.appearance
         thumbnails = ThumbnailQueue(store: store) { [weak self] id in await self?.thumbnailReady(id) }
+        details = DetailsQueue(store: store) { [weak self] id in await self?.filesChanged([id]) } finished: { [weak self] in await self?.detailsFinished() }
+        if savesVolume, let saved = UserDefaults.standard.string(forKey: "fileSort").flatMap(FileSort.init) {
+            sort = saved
+            sortAscending = !UserDefaults.standard.bool(forKey: "fileSortDescending")
+        }
         settings.keepsLength = UserDefaults.standard.bool(forKey: "keepsLength")
         player.soloOutput = soloesInPlace ? nil : soloOutput
         settings.program = activePitchProgram
@@ -779,6 +799,7 @@ final class AppModel {
         guard !name.isEmpty else { return }
         attempt { try store.renameDatabase(database.id, to: name) }
         reloadDatabases()
+        if fileColumns.isShown(.database) { resultsVersion += 1 }
     }
 
     func show(_ dialog: SidebarDialog) {
@@ -1024,6 +1045,7 @@ final class AppModel {
         guard !trimmed.isEmpty, trimmed != category.name else { return }
         attempt { try store.renameCategory(category.id, to: trimmed) }
         reloadCategories()
+        if fileColumns.isShown(.category) { resultsVersion += 1 }
     }
 
     func removeCategory(_ category: SoundCategory) {
@@ -1079,6 +1101,31 @@ final class AppModel {
     private func startThumbnails() {
         let connected = databases.filter(\.isConnected).map(\.id)
         Task { await thumbnails.start(databases: connected) }
+        startDetails()
+    }
+
+    /// Reads what the columns need from the files of the databases that are there, while one of them needs it.
+    private func startDetails() {
+        let isNeeded = fileColumns.shown.contains(where: \.isInFile)
+        let connected = isNeeded ? databases.filter(\.isConnected).map(\.id) : []
+        Task { await details.start(databases: connected) }
+    }
+
+    /// The list sorted by what was being read is put in order.
+    private func detailsFinished() {
+        if sort.isInFile { refreshResults(quietly: true) }
+    }
+
+    /// What a column of the list says of a file.
+    func text(of column: FileColumn, for file: SoundFile) -> String {
+        column.text(for: file, categoryName: column == .category ? file.categoryID.flatMap { id in categories.first { $0.id == id }?.name } : nil,
+                    database: databases.first { $0.id == file.databaseID })
+    }
+
+    /// The rows on screen are read first.
+    func needsDetails(_ file: SoundFile) {
+        guard file.details == nil else { return }
+        Task { await details.request(file.id) }
     }
 
     private func attempt(_ body: () throws -> Void) {
@@ -1091,6 +1138,10 @@ final class AppModel {
         guard sort != self.sort || ascending != sortAscending else { return }
         self.sort = sort
         sortAscending = ascending
+        if savesVolume {
+            UserDefaults.standard.set(sort.rawValue, forKey: "fileSort")
+            UserDefaults.standard.set(!ascending, forKey: "fileSortDescending")
+        }
         refreshResults()
     }
 
@@ -1436,6 +1487,7 @@ final class AppModel {
         file = newFile
         activeAudioURL = nil
         isLoadingPreview = false
+        waveformZoom = WaveformZoom()
         waveform = nil
         waveformError = nil
         soloChannels = []

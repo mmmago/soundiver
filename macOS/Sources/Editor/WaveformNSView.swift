@@ -7,7 +7,7 @@ import SwiftUI
 /// dotted and under it, shows once it has a point: ⌥ held over the middle lights it, where a click adds one. Points are dragged
 /// (⇧ keeps them in time), ⌥-click removes one, ⌘Z undoes. ⌘-drag bends either line between two points, ⇧-drag moves that part of it, or all of it past its ends.
 /// With the pencil (V while ⌘ or ⌥ is held over it, again to put it away), ⌘-drag draws the clip gain and ⌥-drag the pitch (`PencilStroke`).
-/// The waveform follows the clip gain.
+/// The waveform follows the clip gain. Both lines can be hidden (`LinesButton`): the keys then do nothing on them.
 final class WaveformNSView: NSView {
     let model: AppModel
     private var url: URL?
@@ -18,6 +18,10 @@ final class WaveformNSView: NSView {
     /// The playhead while nothing plays.
     private var cursor = 0
     private var gain: Float = 1
+    /// Only drawn: what clips is what goes over full scale without it.
+    private var heightZoom = WaveformZoom()
+    /// Whether the clip gain and pitch lines are there to be seen and changed. Hidden, the waveform still follows the clip gain.
+    private var showsLines = true
     private var clipGain = ClipGain()
     /// Only to draw the far side lower: it's set under the gain fader (`PanKnob`).
     private var image = StereoImage()
@@ -41,10 +45,6 @@ final class WaveformNSView: NSView {
     private var spectrogramFade: (from: CGFloat, to: CGFloat, start: CFTimeInterval)?
     private var fadeLink: CADisplayLink?
     private static let spectrogramFadeDuration: CFTimeInterval = 0.2
-    /// Where `SpectrogramButton` is, at the bottom right: the badges of the channels keep out of it.
-    static let spectrogramButtonArea = CGSize(width: 22 + 5, height: 18 + 5)
-    /// In this view, not laid over it in SwiftUI: there, its clicks came here.
-    private let spectrogramButton: NSHostingView<SpectrogramButton>
 
     /// First visible frame, and how many frames a point covers. nil shows the whole file.
     private var origin = 0.0
@@ -135,7 +135,6 @@ final class WaveformNSView: NSView {
 
     init(model: AppModel) {
         self.model = model
-        spectrogramButton = NSHostingView(rootView: SpectrogramButton(model: model))
         super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .duringViewResize
@@ -165,8 +164,6 @@ final class WaveformNSView: NSView {
         lineLabel.isHidden = true
         band.isHidden = true
         addSubview(band)
-        spectrogramButton.isHidden = true
-        addSubview(spectrogramButton)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Waveform")
@@ -189,7 +186,7 @@ final class WaveformNSView: NSView {
     func update(url: URL?, waveform: WaveformData?, portions: Portions, cursor: Int, gain: Float, clipGain: ClipGain, image: StereoImage = StereoImage(),
                 pitchLine: PitchLine, isPlaying: Bool,
                 waveColor: RGBColor?, highlightColor: RGBColor?, channelNames: [Int: String], solo: Set<Int>, transcript: Transcript?, passages: [Int: Portions] = [:],
-                showsSpectrogram: Bool = false, spectrogramTint: RGBColor = .defaultSpectrogram, spectrogramOpacity: Double = 0.8) {
+                heightZoom: WaveformZoom = WaveformZoom(), showsLines: Bool = true, showsSpectrogram: Bool = false, spectrogramTint: RGBColor = .defaultSpectrogram, spectrogramOpacity: Double = 0.8) {
         if url != self.url {
             self.url = url
             zoom = nil
@@ -212,6 +209,11 @@ final class WaveformNSView: NSView {
         self.portions = portions
         self.cursor = cursor
         self.gain = gain
+        self.heightZoom = heightZoom
+        if showsLines != self.showsLines {
+            self.showsLines = showsLines
+            lineHover = nil
+        }
         // While a line is dragged, the view has the newest lines.
         if lineDrag == nil {
             self.clipGain = clipGain
@@ -242,7 +244,6 @@ final class WaveformNSView: NSView {
         band.isHidden = transcript == nil || frames == 0
         band.highlightColor = highlightColor?.nsColor ?? .controlAccentColor
         updateBand()
-        spectrogramButton.isHidden = frames == 0 || waveform?.channels.isEmpty != false
         if isPlaying, link == nil {
             followsPlayhead = true
             link = displayLink(target: self, selector: #selector(movePlayhead))
@@ -318,8 +319,6 @@ final class WaveformNSView: NSView {
         super.setFrameSize(newSize)
         if zoom != nil { setZoom(framesPerPoint, around: 0) }
         updateBand()
-        let area = Self.spectrogramButtonArea
-        spectrogramButton.frame = CGRect(x: newSize.width - area.width, y: newSize.height - area.height, width: area.width - 5, height: area.height - 5)
         updateLineLayers()
         movePlayhead()
     }
@@ -453,7 +452,7 @@ final class WaveformNSView: NSView {
     private func drawChannel(_ channel: Int, in lane: CGRect, color: NSColor, _ context: CGContext) {
         let scale = window?.backingScaleFactor ?? 2
         let framesPerPixel = framesPerPoint / scale
-        let half = lane.height / 2 - 2
+        let half = lane.height / 2 - 2, zoom = Float(heightZoom.amount)
         let sides = image.pan.levels(channels: waveform?.channels.count ?? 0)
         let channelGain = gain * (sides.indices.contains(channel) ? sides[channel] : 1)
         let wave = color.cgColor
@@ -469,7 +468,7 @@ final class WaveformNSView: NSView {
             context.setLineWidth(1)
             context.addLines(between: visible.map { frame in
                 let gain = line.map { channelGain * ClipGain.level(ofHeight: $0[frame - visible.lowerBound]) } ?? channelGain
-                let level = CGFloat((samples[frame - detail.range.lowerBound] * gain).clamped(-1, 1))
+                let level = CGFloat((samples[frame - detail.range.lowerBound] * gain * zoom).clamped(-1, 1))
                 return CGPoint(x: x(of: frame), y: lane.midY - level * half)
             })
             context.strokePath()
@@ -487,8 +486,9 @@ final class WaveformNSView: NSView {
             let start = origin + Double(column) * framesPerPixel
             guard let range = range(bins, samples, from: start, to: start + framesPerPixel) else { break }
             let gain = line.map { channelGain * ClipGain.level(ofHeight: $0[column]) } ?? channelGain
-            let high = CGFloat(min(1, range.high * gain)) * half, low = CGFloat(max(-1, range.low * gain)) * half
+            let high = CGFloat(min(1, range.high * gain * zoom)) * half, low = CGFloat(max(-1, range.low * gain * zoom)) * half
             let bar = CGRect(x: CGFloat(column) / scale, y: lane.midY - high, width: 1 / scale, height: max(1 / scale, high - low))
+            // Red only for what clips with the gain: the zoom changes nothing to the sound.
             if max(range.high, -range.low) * gain > 1 { clippedBars.append(bar) } else { bars.append(bar) }
         }
         context.setFillColor(wave)
@@ -538,9 +538,7 @@ final class WaveformNSView: NSView {
         guard let title = title(of: channel) else { return nil }
         let size = (title as NSString).size(withAttributes: [.font: Self.badgeFont])
         let lane = lane(of: channel)
-        var rect = CGRect(x: lane.maxX - size.width - 14, y: lane.midY - size.height / 2 - 1, width: size.width + 10, height: size.height + 2)
-        // Left of the spectrogram's button, when it would be under it.
-        if rect.maxY > bounds.height - Self.spectrogramButtonArea.height { rect.origin.x -= Self.spectrogramButtonArea.width }
+        let rect = CGRect(x: lane.maxX - size.width - 14, y: lane.midY - size.height / 2 - 1, width: size.width + 10, height: size.height + 2)
         return (rect, title)
     }
 
@@ -601,7 +599,7 @@ final class WaveformNSView: NSView {
 
     /// The clip gain's points first: they're drawn over the pitch's.
     private func lineTarget(at point: CGPoint, flags: NSEvent.ModifierFlags) -> LineTarget? {
-        guard frames > 0, point.y > rulerHeight, bounds.contains(point) else { return nil }
+        guard showsLines, frames > 0, point.y > rulerHeight, bounds.contains(point) else { return nil }
         if hasPencil, !flags.isDisjoint(with: [.command, .option]) {
             return .draw(flags.contains(.command) ? .gain : .pitch, frame: frame(at: point.x), height: height(at: point.y))
         }
@@ -726,7 +724,7 @@ final class WaveformNSView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        let isShown = frames > 0 && waveform?.channels.isEmpty == false
+        let isShown = showsLines && frames > 0 && waveform?.channels.isEmpty == false
         let active: (line: Line, index: Int)? = if let lineDrag { lineDrag.point.map { (lineDrag.line, $0) } } else if case .point(let line, let index) = lineHover { (line, index) } else { nil }
         let lit = lineDrag?.line ?? lineHover?.line
         let showsPitch = isShown && (!pitchLine.isEmpty || lit == .pitch)
@@ -807,10 +805,17 @@ final class WaveformNSView: NSView {
         if bounds.contains(point) { setCursor(at: point, flags: flags) }
     }
 
-    /// Takes the pencil, or puts it away. false when the mouse is elsewhere: nothing would show it.
+    /// Takes the pencil, or puts it away. false when the mouse is elsewhere: nothing would show it. Hidden, the lines are shown: it's to draw them.
     func togglePencil(flags: NSEvent.ModifierFlags) -> Bool {
         guard frames > 0, lineDrag == nil, dragAnchor == nil, let window, bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) else { return false }
-        hasPencil.toggle()
+        if showsLines {
+            hasPencil.toggle()
+        } else {
+            hasPencil = true
+            showsLines = true
+            model.showsLines = true
+            updateLineLayers()
+        }
         followMouse(flags: flags)
         return true
     }
@@ -1145,11 +1150,6 @@ final class WaveformNSView: NSView {
     }()
 
     private func setCursor(at point: CGPoint, flags: NSEvent.ModifierFlags) {
-        if !spectrogramButton.isHidden, spectrogramButton.frame.contains(point) {
-            NSCursor.arrow.set()
-            toolTip = nil
-            return
-        }
         if channel(withBadgeAt: point) != nil {
             NSCursor.pointingHand.set()
             toolTip = "Click to hear this channel alone. Click again to hear them all."

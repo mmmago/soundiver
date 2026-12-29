@@ -36,7 +36,7 @@ struct CategoriesBar: View {
             }
         }
         .labelStyle(.titleAndIcon)
-        .buttonStyle(BarButtonStyle())
+        .buttonStyle(SidebarButtonStyle())
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .confirmationDialog("Remove the automatic categories?", isPresented: $isConfirmingRemoval) {

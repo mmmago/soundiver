@@ -1,14 +1,18 @@
 import AVFoundation
 import AudioToolbox
 
-/// What the "Metadata" pane shows of a local sound beyond what the library has, read from its file when it's shown. Never stored.
+/// What the "Metadata" pane shows of a local sound beyond what the library has, read from its file when it's shown. Only what the columns of the list need is stored (`FileDetails`).
 struct SoundDetails: Sendable {
     var values: [MetadataField: String] = [:]
     var artwork: Data?
 
     /// `name` tells Ambisonics ("AmbiX") apart; `sampleRate` and `duration` are the library's.
     @concurrent static func read(_ url: URL, name: String, sampleRate: Double, duration: Double) async -> SoundDetails {
-        var details = SoundDetails()
+        SoundDetails(values: values(of: url, name: name, sampleRate: sampleRate, duration: duration), artwork: await artwork(of: url))
+    }
+
+    /// All but the artwork: also for the columns of the file list (`FileDetails`).
+    static func values(of url: URL, name: String, sampleRate: Double, duration: Double) -> [MetadataField: String] {
         var values: [MetadataField: String] = [:]
         /// The first value that isn't empty, unless the field already has one.
         func set(_ field: MetadataField, _ candidates: String?...) {
@@ -98,9 +102,7 @@ struct SoundDetails: Sendable {
         set(.copyright, common[kAFInfoDictionary_Copyright])
         set(.software, common[kAFInfoDictionary_EncodingApplication])
         set(.comment, common[kAFInfoDictionary_Comments])
-        details.values = values
-        details.artwork = await artwork(of: url)
-        return details
+        return values
     }
 
     // MARK: Format

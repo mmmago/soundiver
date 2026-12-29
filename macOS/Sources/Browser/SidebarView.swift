@@ -34,8 +34,7 @@ struct SidebarView: View {
                 case .files:
                     Button("Add Database…", systemImage: "plus", action: model.chooseFolder)
                         .labelStyle(.titleAndIcon)
-                        // macOS's borderless buttons are gray: it looked disabled.
-                        .buttonStyle(BarButtonStyle())
+                        .buttonStyle(SidebarButtonStyle())
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                 case .categories:

@@ -16,6 +16,10 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - On macOS, "Reset the pitch with each sound", in Settings → Player, puts the pitch slider back to 0 when another sound is selected. Off by default.
 - On macOS, the button of the panel, at the right end of the list, stays visible in a small window, and "Metadata" and "Libraries" always take the click.
 - On macOS, "+ FX" opens on "All", without the Audio Units that are also installed as VST3. "Hide duplicate plug-ins", in Settings → Edit, shows them again.
+- On macOS, the columns of the list can be chosen: over 45 of them, such as the original timecode, the scene and take, the manufacturer, the library or the loudness, and the list can be sorted by nearly all of them. The button at the right end of the list's header, or a right-click on a title, shows them, with presets ("Sound Effects", "Field Recording", "Technical"…) and your own.
+- On macOS, ⌘-drag on the gain fader zooms the height of the waveform, without changing the sound. It's back to 100% with the next sound.
+- On macOS, the lines of the clip gain and the pitch are hidden until their new button, under the waveform, shows them. The spectrogram's button is beside it, no longer over the waveform.
+- On macOS, "Search transcript" is always above the waveform, and fills up while the sound is transcribed.
 - On Windows, ticking "Don't warn me again" closed the dialog at once.
 - On Windows, what the keys held over a control or the waveform would change is shown before the click.
 - "Don't warn me again", when a database is removed, is about that dialog: it turned off the warning about the channels that don't fit instead. Settings → Edit brings the warning back.

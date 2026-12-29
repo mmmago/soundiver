@@ -29,6 +29,7 @@ struct FixedKeystroke: Identifiable {
         FixedKeystroke(keys: "⇧-click", title: "Channel names: solo more than one"),
         FixedKeystroke(keys: "⌥-click", title: "Faders and sliders: reset"),
         FixedKeystroke(keys: "⌘-drag", title: "Pan knob: stereo width"),
+        FixedKeystroke(keys: "⌘-drag", title: "Gain fader: height of the waveform, without changing the sound"),
         FixedKeystroke(keys: "Drag", title: "Sampler, tracks of the mixer: change their order"),
         FixedKeystroke(keys: "⇧-click, ⌘-click", title: "Sampler, tracks of the mixer: select more than one"),
         FixedKeystroke(keys: "⌘-drag, ⌘-click", title: "Sampler: bend the line of a fade (⌥-click: straight again)"),

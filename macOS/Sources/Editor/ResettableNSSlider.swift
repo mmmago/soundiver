@@ -1,7 +1,7 @@
 import AppKit
 
 /// Custom hardware-styled vertical fader and horizontal slider with ⌥-click / double-click reset and pass-through key commands while dragging.
-/// The horizontal one's thumb has its line lit in the accent color. It can have two more ways to be dragged, shown while they're held, or
+/// Its thumb has its line lit in the accent color. It can have two more ways to be dragged, shown while they're held, or
 /// while their key is held over it (`HoverKeys`): with ⌘, a second value (`secondValue`), its thumb's line lit in `secondColor`, then a mark
 /// in the groove when it isn't at rest; with ⌃, the same value, `fineScale` times slower, from where it is (its look doesn't change).
 final class ResettableNSSlider: NSControl, MotionFollower {
@@ -224,6 +224,8 @@ final class ResettableNSSlider: NSControl, MotionFollower {
         }
 
         let thumb = normalized(of: shown ?? .main), motion = shown == nil ? motion : nil
+        // The second value, when it isn't at rest, is a mark in the groove while the main one is shown.
+        let mark = shown == .second || secondValue == nil || secondValue == secondReset ? nil : secondNormalized.map { ($0, secondColor) }
         if isVertical {
             FaderDrawing.drawVerticalFader(
                 in: context,
@@ -232,13 +234,12 @@ final class ResettableNSSlider: NSControl, MotionFollower {
                 motion: motion,
                 marks: numberOfTickMarks,
                 neutralNormalized: neutralNormalized,
-                accent: accent,
+                accent: shown == .second ? secondColor : accent,
                 isDark: isDark,
-                isPressed: isDragging
+                isPressed: isDragging,
+                mark: mark
             )
         } else {
-            // The second value, when it isn't at rest, is a mark in the groove while the main one is shown.
-            let mark = shown == .second || secondValue == nil || secondValue == secondReset ? nil : secondNormalized.map { ($0, secondColor) }
             FaderDrawing.drawHorizontalSlider(
                 in: context,
                 bounds: bounds,

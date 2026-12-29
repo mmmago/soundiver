@@ -45,12 +45,17 @@ struct SoundFile: Identifiable, Equatable, Sendable {
     let categoryID: Int64?
     /// The sound library its metadata names, or "".
     let library: String
+    /// Of its file on disk, as scanned. nil and 0: not known.
+    let size: Int64
+    let modified: Date?
+    /// What only its file says, for the columns of the list (`FileDetails`). nil: not read yet.
+    let details: [MetadataField: String]?
     let peaksState: PeaksState
     let thumbnail: Thumbnail?
 
     init(id: Int64, databaseID: Int64, name: String, path: String, duration: Double, channels: Int, sampleRate: Double,
          bitDepth: Int, description: String, fileDescription: String, isMarked: Bool, categoryID: Int64? = nil, library: String = "",
-         peaksState: PeaksState, thumbnail: Thumbnail?) {
+         size: Int64 = 0, modified: Date? = nil, details: [MetadataField: String]? = nil, peaksState: PeaksState, thumbnail: Thumbnail?) {
         self.id = id
         self.databaseID = databaseID
         self.name = name
@@ -64,6 +69,9 @@ struct SoundFile: Identifiable, Equatable, Sendable {
         self.isMarked = isMarked
         self.categoryID = categoryID
         self.library = library
+        self.size = size
+        self.modified = modified
+        self.details = details
         self.peaksState = peaksState
         self.thumbnail = thumbnail
     }
@@ -107,17 +115,45 @@ enum LibraryScope: Hashable, Sendable {
     }
 }
 
-enum FileSort: String, Sendable {
+/// The orders of the file list. All but `marked` have the name of their column (`FileColumn`).
+enum FileSort: String, CaseIterable, Sendable {
     case marked, name, duration, channels, sampleRate, description
+    case category, database, manufacturer, library, folder, path, bitDepth, bitRate, fileSize, modified
+    case timecode, frameRate, scene, take, tape, circled, project, trackNames, notes, originator, originatorReference, originationDate
+    case title, keywords, ucsCategory, catID, designer, publisher, microphone, location, artist, genre, year, copyright, comment, software
+    case fileType, encoding, loudness, created, chunks
 
+    /// Whether it's by what only the files say.
+    var isInFile: Bool { FileColumn(rawValue: rawValue)?.isInFile == true }
+
+    /// Of a row of `files`. NULL, always last, for the files that have nothing there.
     fileprivate var sql: String {
-        switch self {
+        let folder = "(SELECT path FROM folders WHERE id = files.folder_id)"
+        // Up to the first "/" of what comes before it, or all of it.
+        func first(_ path: String) -> String { "substr(\(path), 1, instr(\(path) || '/', '/') - 1)" }
+        let detail = "(SELECT json_extract(data, '$.\(rawValue)') FROM details WHERE file_id = files.id)"
+        return switch self {
         case .marked: "marked"
         case .name: "name COLLATE NOCASE"
         case .duration: "duration"
         case .channels: "channels"
         case .sampleRate: "sample_rate"
         case .description: "COALESCE(custom_description, description) COLLATE NOCASE"
+        case .category: "(SELECT name FROM categories WHERE id = files.category_id) COLLATE NOCASE"
+        case .database: "(SELECT name FROM databases WHERE id = files.database_id) COLLATE NOCASE"
+        case .manufacturer: "NULLIF(\(first(folder)), '') COLLATE NOCASE"
+        // As `MetadataText`: the second folder, or else the one that the metadata name.
+        case .library: "(SELECT NULLIF(CASE WHEN instr(path, '/') > 0 THEN \(first("substr(path, instr(path, '/') + 1)")) ELSE files.library END, '') FROM folders WHERE id = files.folder_id) COLLATE NOCASE"
+        case .folder: "\(folder) COLLATE NOCASE"
+        case .path: "(SELECT d.root || '/' || p.path FROM folders p JOIN databases d ON d.id = p.database_id WHERE p.id = files.folder_id) COLLATE NOCASE"
+        case .bitDepth: "bit_depth"
+        case .bitRate: "CASE WHEN duration > 0 THEN size / duration END"
+        case .fileSize: "size"
+        case .modified: "modified"
+        // What starts with a number: "23.976 fps", "-23.1 LUFS", "2".
+        case .frameRate, .take, .year, .loudness, .created: "CAST(\(detail) AS REAL)"
+        case .timecode, .scene, .tape, .circled, .project, .trackNames, .notes, .originator, .originatorReference, .originationDate, .title, .keywords, .ucsCategory, .catID, .designer,
+             .publisher, .microphone, .location, .artist, .genre, .copyright, .comment, .software, .fileType, .encoding, .chunks: "\(detail) COLLATE NOCASE"
         }
     }
 }
@@ -280,6 +316,14 @@ final class LibraryStore: Sendable {
                     PRAGMA user_version = 10;
                     """)
             }
+        }
+        // Version 11 keeps what only the files say, for the columns that show it (`FileDetails`): read when such a column is shown for the first time.
+        if version < 11 {
+            try writer.script("""
+                CREATE TABLE IF NOT EXISTS details(
+                    file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, version INTEGER NOT NULL, data TEXT NOT NULL);
+                PRAGMA user_version = 11;
+                """)
         }
     }
 
@@ -454,7 +498,7 @@ final class LibraryStore: Sendable {
         let (filter, values) = Self.filter(SearchQuery(text), transcript: transcript, library: library, in: scope)
         let direction = ascending ? "ASC" : "DESC"
         let tieBreak = sort == .name ? "" : ", name COLLATE NOCASE"
-        return try searcher.query("SELECT id FROM files \(filter) ORDER BY \(sort.sql) \(direction)\(tieBreak)", values) { $0.int(0) }
+        return try searcher.query("SELECT id FROM files \(filter) ORDER BY \(sort.sql) \(direction) NULLS LAST\(tieBreak)", values) { $0.int(0) }
     }
 
     /// In which categories the files found are, in one database or in all of them.
@@ -533,15 +577,18 @@ final class LibraryStore: Sendable {
         guard !ids.isEmpty else { return [] }
         return try reader.query("""
             SELECT f.id, f.database_id, f.name, d.root, p.path, f.duration, f.channels, f.sample_rate, f.bit_depth,
-                   f.description, f.custom_description, f.marked, f.category_id, f.peaks_state, k.data, COALESCE(f.library, '')
+                   f.description, f.custom_description, f.marked, f.category_id, f.peaks_state, k.data, COALESCE(f.library, ''),
+                   f.size, f.modified, x.data
             FROM json_each(?) j JOIN files f ON f.id = j.value JOIN databases d ON d.id = f.database_id
             JOIN folders p ON p.id = f.folder_id LEFT JOIN peaks k ON k.file_id = f.id
+            LEFT JOIN details x ON x.file_id = f.id AND x.version = \(FileDetails.version)
             """, [.text("[" + ids.map(String.init).joined(separator: ",") + "]")]) {
             let folder = $0.text(4).isEmpty ? $0.text(3) : Self.join($0.text(3), $0.text(4))
             return SoundFile(id: $0.int(0), databaseID: $0.int(1), name: $0.text(2), path: Self.join(folder, $0.text(2)),
                              duration: $0.double(5), channels: Int($0.int(6)), sampleRate: $0.double(7),
                              bitDepth: Int($0.int(8)), description: $0.isNull(10) ? $0.text(9) : $0.text(10), fileDescription: $0.text(9),
                              isMarked: $0.int(11) != 0, categoryID: $0.isNull(12) ? nil : $0.int(12), library: $0.text(15),
+                             size: $0.int(16), modified: Date(timeIntervalSince1970: $0.double(17)), details: $0.isNull(18) ? nil : FileDetails.values(json: $0.text(18)),
                              peaksState: .init(rawValue: $0.int(13)) ?? .failed,
                              thumbnail: $0.blob(14).flatMap(Thumbnail.init(data:)))
         }
@@ -795,6 +842,7 @@ final class LibraryStore: Sendable {
                           .int(Int64(m.channels)), .double(m.sampleRate), .int(Int64(m.bitDepth)), .text(m.description),
                           .text(m.library)]) { $0.int(0) }[0]
                 try writer.run("DELETE FROM peaks WHERE file_id = ?", .int(id))
+                try writer.run("DELETE FROM details WHERE file_id = ?", .int(id))
                 try updateSearch(id)
                 ids.append(id)
             }
@@ -840,6 +888,18 @@ final class LibraryStore: Sendable {
                 try writer.run("UPDATE files SET library = ? WHERE id = ?", .text(library), .int(id))
             }
         }
+    }
+
+    /// The next files whose details weren't read, by their id.
+    func filesWithoutDetails(in databases: [Int64], after id: Int64, limit: Int) throws -> [Int64] {
+        try searcher.query("""
+            SELECT f.id FROM files f LEFT JOIN details x ON x.file_id = f.id AND x.version = ?1
+            WHERE f.id > ?2 AND x.file_id IS NULL AND f.database_id IN (SELECT value FROM json_each(?3)) ORDER BY f.id LIMIT \(limit)
+            """, [.int(FileDetails.version), .int(id), .text(Self.jsonList(databases))]) { $0.int(0) }
+    }
+
+    func saveDetails(_ values: [MetadataField: String], for id: Int64) throws {
+        try writer.run("INSERT OR REPLACE INTO details(file_id, version, data) SELECT id, ?, ? FROM files WHERE id = ?", .int(FileDetails.version), .text(FileDetails.json(values)), .int(id))
     }
 
     func pendingPeaks(in databases: [Int64], limit: Int) throws -> [Int64] {

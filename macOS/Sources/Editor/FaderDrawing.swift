@@ -65,7 +65,8 @@ enum FaderDrawing {
         neutralNormalized: CGFloat?,
         accent: NSColor,
         isDark: Bool,
-        isPressed: Bool
+        isPressed: Bool,
+        mark: (normalized: CGFloat, color: NSColor)? = nil
     ) {
         let cap = verticalCapSize(in: bounds)
         let travel = verticalTravelRange(in: bounds)
@@ -81,6 +82,7 @@ enum FaderDrawing {
             isDark: isDark
         )
         drawVerticalSlot(in: context, midX: bounds.midX, capHeight: cap.height, travel: travel, bounds: bounds, isDark: isDark)
+        if let mark { drawVerticalMark(in: context, midX: bounds.midX, y: travel.upperBound - mark.normalized * (travel.upperBound - travel.lowerBound), color: mark.color) }
         if let motion {
             let image = thumbImage(.cap, size: capRect.size, color: accent, isDark: isDark) { drawVerticalCap(in: $0, rect: $1, accent: accent, isDark: isDark, isPressed: false) }
             drawMoving(image, motion.places(own: normalized), in: context) {
@@ -473,6 +475,18 @@ enum FaderDrawing {
     }
 
     /// Another value, across the groove, lit like the knob's.
+    private static func drawVerticalMark(in context: CGContext, midX: CGFloat, y: CGFloat, color: NSColor) {
+        let palette = glowPalette(from: color)
+        let y = y.rounded() + 0.5
+        context.saveGState()
+        context.setLineWidth(2)
+        context.setShadow(offset: .zero, blur: 2.5, color: palette.glow.withAlphaComponent(0.5).cgColor)
+        context.setStrokeColor(palette.body.cgColor)
+        context.addLines(between: [CGPoint(x: midX - 5.5, y: y), CGPoint(x: midX + 5.5, y: y)])
+        context.strokePath()
+        context.restoreGState()
+    }
+
     private static func drawHorizontalMark(in context: CGContext, midY: CGFloat, x: CGFloat, color: NSColor) {
         let palette = glowPalette(from: color)
         let x = x.rounded() + 0.5
