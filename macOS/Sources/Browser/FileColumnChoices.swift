@@ -103,6 +103,8 @@ struct FileColumnChoices: Equatable, Sendable {
             tableColumn.width = column.width.ideal
             tableColumn.minWidth = column.width.min
             tableColumn.maxWidth = column.width.max
+            // Only then does AppKit give the sort back.
+            if let sort = column.sort { tableColumn.sortDescriptorPrototype = NSSortDescriptor(key: sort.rawValue, ascending: column.sortsAscending) }
             table.addTableColumn(tableColumn)
         }
         table.autosaveName = autosavedLayout
