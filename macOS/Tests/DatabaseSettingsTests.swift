@@ -17,20 +17,17 @@ import Testing
         for index in 0..<count { _ = try scratch.tone("Sounds/\(index).wav", frequencies: [440], seconds: 0.1) }
         let model = try AppModel(store: LibraryStore(location: library(scratch)))
         model.waveformDrawing = .selected
-        model.autoplays = false
         model.addDatabase(scratch.url.appending(path: "Sounds"))
         try await wait { model.results.count == count && model.scans.isEmpty }
         return model
     }
 
     @Test func onlyTheSelectedSoundsAreDrawnUntilTheAppIsClosed() async throws {
-        let autoplays = UserDefaults.standard.bool(forKey: "autoplays")
-        defer { UserDefaults.standard.set(autoplays, forKey: "autoplays") }
         let scratch = try Scratch(), model = try await model(scratch)
         for index in 0..<4 { model.needsThumbnail(try #require(model.file(at: index))) }
         try await Task.sleep(for: .milliseconds(300))
         #expect(try model.store.pendingPeaksCount() == 4 && model.store.files(model.results).allSatisfy { $0.thumbnail == nil })
-        model.select([model.results[1]], showing: model.file(at: 1))
+        model.select([model.results[1]], showing: model.file(at: 1), autoplay: false)
         try await wait { model.file(at: 1)?.thumbnail != nil }
         #expect(model.file?.thumbnail != nil)
         #expect(try model.store.files(model.results).filter { $0.thumbnail != nil }.map(\.id) == [model.results[1]])
