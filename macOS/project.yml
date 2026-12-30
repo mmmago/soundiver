@@ -12,8 +12,8 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "15.0"
-    # The version of the app and of the plug-ins, also read by Windows. With another one, change the Audio Units' own ("version: 65536", 1.0.0 as 0x010000) and `AppRelease`.
-    MARKETING_VERSION: "1.0"
+    # The version of the app and of the plug-ins, also read by Windows. With another one, change the Audio Units' own ("version: 65792", 1.1.0 as 0x010100) and `AppRelease`.
+    MARKETING_VERSION: "1.1"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   grpc-swift-2:
@@ -290,7 +290,7 @@ targets:
             manufacturer: Sndv
             name: "Soundiver: Sampler"
             description: Soundiver Sampler
-            version: 65536
+            version: 65792
             factoryFunction: SDInstrumentFactory
             tags: [Sampler]
     settings:
@@ -368,7 +368,7 @@ targets:
             manufacturer: Sndv
             name: "Soundiver: Host"
             description: Soundiver Host
-            version: 65536
+            version: 65792
             factoryFunction: SDInstrumentFactory
             tags: [Sampler]
           - type: aufx
@@ -376,7 +376,7 @@ targets:
             manufacturer: Sndv
             name: "Soundiver: Host"
             description: Soundiver Host
-            version: 65536
+            version: 65792
             factoryFunction: SDEffectFactory
             tags: [Effects]
     settings:

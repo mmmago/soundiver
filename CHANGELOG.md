@@ -4,6 +4,8 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+## 1.1 - 2026-12-30
+
 - Folders and disks can be dropped on the sidebar to add them. "Add Database…", New Tab, Transcript and Universe no longer look disabled.
 - The window can be moved by its search field while it's empty, and by the buttons next to it: hold one and drag.
 - "Exclude from Database…", in the menu of a folder in the sidebar, leaves it out of its database, or all those selected with ⌘ or ⇧ (Ctrl or ⇧ on Windows). "Excluded Folders…", in the menu of the database, brings it back.
