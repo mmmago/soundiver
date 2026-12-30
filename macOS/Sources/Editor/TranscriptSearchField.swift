@@ -14,17 +14,16 @@ struct TranscriptSearchField: View {
         HStack(spacing: 5) {
             Image(systemName: failure == nil ? "magnifyingglass" : "exclamationmark.triangle.fill")
                 .imageScale(.small)
+                .frame(width: 13)
                 .foregroundStyle(failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                 .accessibilityHidden(true)
-            if let missingLanguage {
-                downloadButton(missingLanguage)
-            } else {
-                // The field draws its text a little inside.
-                Text(Self.placeholder)
-                    .padding(.trailing, 6)
-                    .hidden()
-                    .overlay { field }
-            }
+            // Always as wide, whatever it says. The field draws its text a little inside.
+            Text(Self.placeholder)
+                .padding(.trailing, 6)
+                .hidden()
+                .overlay(alignment: .leading) {
+                    if let missingLanguage { downloadButton(missingLanguage) } else { field }
+                }
         }
         .buttonStyle(.plain)
         .font(.callout)
@@ -70,10 +69,12 @@ struct TranscriptSearchField: View {
 
     private func downloadButton(_ language: String) -> some View {
         Button { model.transcriptionLanguages.download(language) } label: {
-            Text("Download \(TranscriptionLanguages.name(of: language))")
+            // Which one is written right beside it.
+            Text("Download")
                 .foregroundStyle(.tint)
                 .contentShape(.rect)
         }
+        .accessibilityLabel("Download \(TranscriptionLanguages.name(of: language))")
     }
 
     // MARK: What it says

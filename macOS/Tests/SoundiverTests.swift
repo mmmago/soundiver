@@ -3681,10 +3681,29 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
             view.mouseDown(with: try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                                                  context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
+        // The line above the waveform, up to the place kept for the search.
+        func line() throws -> Data {
+            let waveform = view.convert(view.bounds, to: content)
+            let top = content.isFlipped ? waveform.minY - 8 - FileInfoBar.height : waveform.maxY + 8
+            let area = NSRect(x: 0, y: top, width: waveform.maxX - FileInfoBar.transcriptWidth, height: FileInfoBar.height)
+            let picture = try #require(content.bitmapImageRepForCachingDisplay(in: area))
+            content.cacheDisplay(in: area, to: picture)
+            return try #require(picture.representation(using: .png, properties: [:]))
+        }
+        let place = view.convert(view.bounds, to: nil), before = try line()
         try click()
         #expect(model.soloChannels == [0] && model.transcription.source?.fileID == files[0].id && model.player.solo.isEmpty)
         try await wait { searches(content) }
+        // The search takes a place that was empty: nothing else moves, nor when a text is typed.
+        for text in ["", "mot"] {
+            model.searchTranscript(text)
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(view.convert(view.bounds, to: nil) == place)
+            #expect(try line() == before)
+        }
+        model.searchTranscript("")
         if let path = ProcessInfo.processInfo.environment["MONO_PICTURE"] {
+            try before.write(to: URL(filePath: path + ".line.png"))
             for (text, suffix) in [("", ""), ("mot", ".typed.png")] {
                 model.searchTranscript(text)
                 try await Task.sleep(for: .milliseconds(500))
