@@ -275,7 +275,8 @@ final class AppModel {
     /// The channels heard alone, among those shown in the waveform; back to none with each sound. Spotted alone with `spotsSoloedChannel`.
     var soloChannels: Set<Int> = [] {
         didSet {
-            player.solo = soloChannels
+            // Alone anyway, the channel of a mono sound is heard where it was: its solo only transcribes it.
+            player.solo = isMonoShown ? [] : soloChannels
             updateTranscription()
         }
     }
@@ -1631,12 +1632,20 @@ final class AppModel {
     }
 
     private func followSolo() {
-        followedSolo = soloChannels.count == 1 ? soloChannels.first.map { FollowedSolo(channel: $0, name: shownChannelNames[$0]) } : nil
+        followedSolo = soloChannels.count == 1 ? soloChannels.first.map { FollowedSolo(channel: $0, name: shownChannelNames[$0], isMono: isMonoShown && sourceChannels == 1) } : nil
     }
 
     private func isMidSide(_ file: SoundFile) -> Bool { file.channels == 2 && MidSideName.matches(file.name) }
 
     // MARK: Transcription
+
+    /// Whether the sound shown has a single channel, once converted.
+    private var isMonoShown: Bool { sourceChannels.map { settings.conversion.map(from: $0).gains.count == 1 } ?? false }
+
+    /// Whether a mono sound has its "M" at the right of the waveform, which transcribes it: not a mix of several channels, which can't be.
+    var showsMonoBadge: Bool {
+        transcribesSolo && isMonoShown && sourceChannels.flatMap { settings.conversion.map(from: $0).onlySource(of: 0) } != nil
+    }
 
     /// The channel of the file that is soloed, when only one is. Once converted or decoded, only when it's still a single one of the file's,
     /// as both sides of a mono sound converted to stereo are: not a mix. With multi-mono files, the file of that channel.
@@ -2250,7 +2259,7 @@ final class AppModel {
     /// The soloed channels are the shown sound's: `spotSettings` takes them away from the others.
     private func sentSettings() throws -> (AudioSettings, soloLabel: String?) {
         var settings = settings
-        settings.spottedChannels = spotsSoloedChannel ? soloChannels.sorted() : []
+        settings.spottedChannels = spotsSoloedChannel && !isMonoShown ? soloChannels.sorted() : []
         let soloLabel = settings.spottedChannels.isEmpty ? nil : settings.spottedChannels.map(clipLabel(ofChannel:)).joined(separator: "_")
         // As they are now: changing them while it's sent changes nothing.
         settings.effects = try effects.snapshot().filter { !$0.isBypassed }

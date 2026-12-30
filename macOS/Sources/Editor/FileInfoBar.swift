@@ -38,12 +38,18 @@ struct FileInfoBar: View {
             }
             Spacer(minLength: 12)
             SpotStatusView(model: model)
-            if model.transcription.source != nil, let language = model.transcription.language {
-                TranscriptLanguageMenu(model: model, language: language)
-                    .controlSize(.small)
+            // Only while a channel is transcribed. The places found come first: nothing moves when a text is typed.
+            if model.transcription.source != nil {
+                if !model.transcription.search.text.isEmpty {
+                    TranscriptPlacesView(model: model)
+                }
+                if let language = model.transcription.language {
+                    TranscriptLanguageMenu(model: model, language: language)
+                        .controlSize(.small)
+                }
+                TranscriptSearchField(model: model)
+                    .padding(.trailing, waveformTrailingInset)
             }
-            TranscriptSearchField(model: model)
-                .padding(.trailing, waveformTrailingInset)
         }
     }
 }

@@ -3641,6 +3641,72 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
     }
 
     /// Converted, a soloed channel is transcribed when it's a single one of the file's, as both sides of a mono sound in stereo are.
+    /// The "M" of a mono sound transcribes it, and the mono sounds after it: nothing that is heard nor spotted changes, and a sound with more channels isn't soloed.
+    /// TEST_RUNNER_MONO_PICTURE=<file.png> draws the window.
+    @MainActor @Test func theBadgeOfAMonoSoundTranscribesIt() async throws {
+        let scratch = try Scratch()
+        for (name, channels) in [("a", 1), ("b", 2), ("c", 1)] { _ = try scratch.tone("Sounds/\(name).wav", frequencies: .init(repeating: 440, count: channels), seconds: 2, level: 0.1) }
+        let model = try AppModel(store: LibraryStore(location: scratch.url.appending(path: "Library.sqlite")))
+        let saved = (model.transcribesSolo, model.autoplays, model.soloesInPlace)
+        let putBack = useMacOSRecognizer(in: model)
+        defer { putBack(); (model.transcribesSolo, model.autoplays, model.soloesInPlace) = saved }
+        (model.transcribesSolo, model.autoplays, model.soloesInPlace) = (true, false, false)
+        func wait(until condition: () -> Bool) async throws {
+            for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(50)) }
+            try #require(condition())
+        }
+        model.addDatabase(scratch.url.appending(path: "Sounds"))
+        try await wait { model.results.count == 3 && model.scans.isEmpty }
+        if let addition = model.soundAddition { model.dismiss(addition) }
+        let files = try model.store.files(model.results).sorted { $0.name < $1.name }
+        for file in files {
+            try model.store.setTranscriptLanguage("fr_BE", of: file.id)
+            keep([word("Moteur", 0.5, 0.8), word("moteur", 1, 1.4)], of: file, channel: 0, in: model)
+        }
+        let window = KeyWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = NSHostingView(rootView: ContentView(model: model))
+        window.orderBack(nil)
+        defer { window.close() }
+        func searches(_ view: NSView) -> Bool { (view as? NSTextField)?.placeholderString == "Search transcript" || view.subviews.contains(where: searches) }
+        model.select([files[0].id], showing: files[0])
+        try await wait { model.waveform != nil && model.window.waveform?.window === window }
+        try await Task.sleep(for: .milliseconds(300))
+        let content = try #require(window.contentView), view = try #require(model.window.waveform)
+        #expect(model.showsMonoBadge && model.transcription.source == nil && !searches(content))
+        // In the middle of the only lane, under the ruler.
+        func click() throws {
+            let place = view.convert(CGPoint(x: view.bounds.maxX - 12, y: (18 + view.bounds.height) / 2), to: nil)
+            view.mouseDown(with: try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                                 context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        }
+        try click()
+        #expect(model.soloChannels == [0] && model.transcription.source?.fileID == files[0].id && model.player.solo.isEmpty)
+        try await wait { searches(content) }
+        if let path = ProcessInfo.processInfo.environment["MONO_PICTURE"] {
+            for (text, suffix) in [("", ""), ("mot", ".typed.png")] {
+                model.searchTranscript(text)
+                try await Task.sleep(for: .milliseconds(500))
+                let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+                content.cacheDisplay(in: content.bounds, to: picture)
+                try picture.representation(using: .png, properties: [:])?.write(to: URL(filePath: path + suffix))
+            }
+        }
+        model.select([files[1].id], showing: files[1])
+        #expect(model.soloChannels.isEmpty && !model.showsMonoBadge && model.transcription.source == nil)
+        try await wait { !searches(content) }
+        model.select([files[2].id], showing: files[2])
+        #expect(model.soloChannels == [0] && model.transcription.source?.fileID == files[2].id && model.player.solo.isEmpty)
+        try await wait { model.waveform != nil }
+        try await Task.sleep(for: .milliseconds(300))
+        try click()
+        #expect(model.soloChannels.isEmpty && model.transcription.source == nil)
+        // Without the transcription, it would do nothing.
+        model.transcribesSolo = false
+        #expect(!model.showsMonoBadge)
+    }
+
     @MainActor @Test func transcribesTheSoloedSideOfAMonoSound() async throws {
         #expect(ChannelMap(converting: 1, to: .stereo).onlySource(of: 1) == 0)
         #expect(ChannelMap(converting: 6, to: .stereo).onlySource(of: 0) == nil)

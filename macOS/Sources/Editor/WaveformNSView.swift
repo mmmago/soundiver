@@ -22,6 +22,8 @@ final class WaveformNSView: NSView {
     private var heightZoom = WaveformZoom()
     /// Whether the clip gain and pitch lines are there to be seen and changed. Hidden, the waveform still follows the clip gain.
     private var showsLines = true
+    /// A mono sound has a badge too, "M": it's how it's transcribed.
+    private var showsMonoBadge = false
     private var clipGain = ClipGain()
     /// Only to draw the far side lower: it's set under the gain fader (`PanKnob`).
     private var image = StereoImage()
@@ -185,7 +187,7 @@ final class WaveformNSView: NSView {
 
     func update(url: URL?, waveform: WaveformData?, portions: Portions, cursor: Int, gain: Float, clipGain: ClipGain, image: StereoImage = StereoImage(),
                 pitchLine: PitchLine, isPlaying: Bool,
-                waveColor: RGBColor?, highlightColor: RGBColor?, channelNames: [Int: String], solo: Set<Int>, transcript: Transcript?, passages: [Int: Portions] = [:],
+                waveColor: RGBColor?, highlightColor: RGBColor?, channelNames: [Int: String], solo: Set<Int>, showsMonoBadge: Bool = false, transcript: Transcript?, passages: [Int: Portions] = [:],
                 heightZoom: WaveformZoom = WaveformZoom(), showsLines: Bool = true, showsSpectrogram: Bool = false, spectrogramTint: RGBColor = .defaultSpectrogram, spectrogramOpacity: Double = 0.8) {
         if url != self.url {
             self.url = url
@@ -224,6 +226,7 @@ final class WaveformNSView: NSView {
         self.highlightColor = highlightColor
         self.channelNames = channelNames
         self.solo = solo
+        self.showsMonoBadge = showsMonoBadge
         self.passages = passages
         spectrogram.show(url: url, conversion: waveform?.conversion ?? ChannelConversion())
         spectrogram.setTint(spectrogramTint)
@@ -522,10 +525,11 @@ final class WaveformNSView: NSView {
     }
 
     /// What the badge on the right of a channel says: its speaker or its number, and the recorder's name for it, "1 (MixL)".
-    /// nil for a mono sound, or when the lanes are too low.
+    /// "M" for a mono sound that can be transcribed. nil for another one, or when the lanes are too low.
     private func title(of channel: Int) -> String? {
         let count = waveform?.channels.count ?? 0
-        guard count >= 2, channel < count, lane(of: channel).height >= 14 else { return nil }
+        guard channel < count, lane(of: channel).height >= 14 else { return nil }
+        if count == 1 { return showsMonoBadge ? "M" : nil }
         if !channelNames.isEmpty {
             return channelNames[channel].map { "\(channel + 1) (\($0))" } ?? String(channel + 1)
         }
@@ -547,9 +551,9 @@ final class WaveformNSView: NSView {
     }
 
     /// The channel whose lane the mouse is over, wherever the keyboard is: nil off the lanes, under something laid over the view,
-    /// or for a mono sound.
+    /// or for a mono sound without its "M".
     var channelUnderMouse: Int? {
-        guard frames > 0, let window, let waveform, waveform.channels.count >= 2, let content = window.contentView else { return nil }
+        guard frames > 0, let window, let waveform, waveform.channels.count >= 2 || showsMonoBadge, let content = window.contentView else { return nil }
         let location = window.mouseLocationOutsideOfEventStream
         guard let hit = content.hitTest(content.superview?.convert(location, from: nil) ?? location), hit === self || hit.isDescendant(of: self) else { return nil }
         let point = convert(location, from: nil)
@@ -1152,7 +1156,7 @@ final class WaveformNSView: NSView {
     private func setCursor(at point: CGPoint, flags: NSEvent.ModifierFlags) {
         if channel(withBadgeAt: point) != nil {
             NSCursor.pointingHand.set()
-            toolTip = "Click to hear this channel alone. Click again to hear them all."
+            toolTip = waveform?.channels.count == 1 ? "Click to transcribe this sound. Click again to stop." : "Click to hear this channel alone. Click again to hear them all."
             return
         }
         if transcriptWord(at: point) != nil {

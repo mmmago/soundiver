@@ -11,7 +11,7 @@ struct TranscriptionSettingsView: View {
             Section {
                 Toggle(isOn: $model.transcribesSolo) {
                     Text("Transcribe the soloed channel")
-                    Text("Its words are shown at the top of the waveform, where they are said: click one to start there. The same channel stays soloed in the next files, and those next to the file in the list are transcribed in advance. The words are written on this Mac, and kept until Soundiver is closed, never in the sound file. Those of a database transcribed with “Transcript” stay in the library.")
+                    Text("Its words are shown at the top of the waveform, where they are said: click one to start there. A mono sound has an “M” at the right of its waveform for this. The same channel stays soloed in the next files, and those next to the file in the list are transcribed in advance. The words are written on this Mac, and kept until Soundiver is closed, never in the sound file. Those of a database transcribed with “Transcript” stay in the library.")
                 }
                 // Before macOS 26, there is nothing to choose.
                 if TranscriptionEngine.available.count > 1 { TranscriptionEnginePicker(engine: $model.transcriptionEngine) }
