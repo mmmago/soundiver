@@ -4118,11 +4118,8 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
         #expect(done.transcriptBar == .searchable)
         try await wait { done.results.count == 2 }
         let a = try #require(store.files([files["a"]!.id]).first), b = try #require(store.files([files["b"]!.id]).first)
-        // As it's heard at once, or not, in the user's settings: nothing plays here.
-        func select(_ file: SoundFile) {
-            done.select([file.id], showing: file)
-            done.player.stop()
-        }
+        // As it's heard at once, or not, in the user's settings: nothing plays here. With "Skip silence at the start", it would only play a moment later.
+        func select(_ file: SoundFile) { done.select([file.id], showing: file, autoplay: false) }
         select(a)
         #expect(done.cursor == 0 && done.foundPassages.isEmpty)
         done.transcriptText = "moteur"
@@ -4171,8 +4168,7 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
         window.orderBack(nil)
         defer { window.close() }
         try await wait { model.window.fileTable?.numberOfRows == 2 }
-        model.select([a.id], showing: try store.files([a.id]).first)
-        model.player.stop()
+        model.select([a.id], showing: try store.files([a.id]).first, autoplay: false)
         model.transcriptText = "moteur"
         try await wait { model.results == [a.id] && model.cursor == 24000 && model.waveform != nil }
         func find(_ view: NSView) -> NSTextField? {
@@ -4805,8 +4801,7 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
         try await wait { model.results.count == names.count && model.scans.isEmpty }
         if let addition = model.soundAddition { model.dismiss(addition) }
         let file = try #require(try model.store.files([model.results[0]]).first)
-        model.select([file.id], showing: file)
-        model.player.stop()
+        model.select([file.id], showing: file, autoplay: false)
         try await wait { model.waveform?.channels.first?.isEmpty == false }
         return model
     }

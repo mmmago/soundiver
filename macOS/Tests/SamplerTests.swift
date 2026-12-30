@@ -3486,7 +3486,8 @@ private final class FirstMouseHostingView<Content: View>: NSHostingView<Content>
         func width(_ target: SpotTarget) -> CGFloat { NSHostingView(rootView: MenuPickerLabel(target.title)).fittingSize.width }
         let longest = SpotTarget.allCases.map(width).max()! - width(model.spotTarget)
         let bare = NSHostingView(rootView: bar.row(isCompact: true)).fittingSize.width
-        #expect(bare + longest <= 920, "\(bare) + \(longest)")
+        // The editor is as wide as the window, less its margins.
+        #expect(bare + longest <= ContentView.minWidth - 20, "\(bare) + \(longest)")
         if let path = ProcessInfo.processInfo.environment["BAR_PICTURE"] {
             let view = NSHostingView(rootView: VStack(spacing: 10) { ForEach([920, 1100, 1300], id: \.self) { bar.frame(width: $0) } })
             view.appearance = NSAppearance(named: .darkAqua)
