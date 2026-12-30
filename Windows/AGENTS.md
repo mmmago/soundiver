@@ -31,6 +31,9 @@ Three layers, all built by `Tools/build.ps1`:
 - Files dragged over a window go to the view in front that takes some (`NSView.dropView`), also when the clicks go through it.
 - Paths: `URL.path` has "/" ("/C:/…" or "C:/…"). `URL.shownPath` is what Windows writes, for users and for other apps. `String.withWide` gives a string to the platform layer.
 - A thread that uses COM calls `useCOM()` first.
+- An app may write in the pixels of a `CGContext` (`data`), as Universe does for its dots: `sd_context_flush` only gives Direct2D's own drawing back to the memory when something was drawn since the last time (`SDContext.isTouched`), or it would go over them.
+- A task of low priority has threads of low priority, as on the Mac. A program that is started doesn't: `lowerPriority(of:)`, for the `PluginScanner`s.
+- To open the app again (`AppReopener`), it's started with "-reopen" and the number of the process that has to be gone first: only one at a time can run.
 - `SOUNDIVER_SOFTWARE=1` draws with the processor, without the graphics driver: for virtual machines whose 3D driver doesn't work.
 - Only what has changed is drawn again (`NSWindow.render`): without a graphics card, all of a window at each frame takes three cores. A view says it with `needsDisplay`, a layer when it's set, a box with `repaint()`, before what moves it changes and after; a box or a view that is placed elsewhere does it by itself. `NSWindow.invalidate()` is for all of the window. What draws past its own edges (a shadow, something shifted) needs its own `painted`. The window has two buffers: what changed in the last picture is drawn in the next one too. To check it, draw all of the window again after each picture and compare the pixels, with an area left out first, to see that the check sees it.
 - `UserDefaults` crashes when it's given a `CGFloat`: the kit has its own `set` for them.
@@ -53,6 +56,7 @@ Three layers, all built by `Tools/build.ps1`:
 
 - An app is known by the beginning of its file's name ("Ableton Live 12 Suite.exe", `String.isProgram`). Windows doesn't say when one is closed: once `NSWorkspace.didTerminateApplicationNotification` is asked for, the kit looks at the processes every 3 seconds.
 - REAPER: the same extension as on the Mac (`../macOS/ReaperPlugin/reaper_soundiver.cpp`), for x64 only: REAPER for ARM is ARM64EC and takes it too. Checked in REAPER 7.86 for ARM. Windows doesn't replace a DLL that is loaded: the former one is renamed.
+- Cubase and DaVinci Resolve Studio are left out, as Logic Pro is (`left_out` in `adapt.py`; `Sources/Cubase` and `Sources/DaVinciResolve` stand in for what the rest of the app names). Cubase would need a virtual MIDI port, which Windows only has with a driver of others; for Resolve, where it is and its own Python were never looked at on Windows.
 - Premiere Pro: the extension goes in `%APPDATA%\Adobe\CEP\extensions`, and `PlayerDebugMode` in the registry (HKCU\Software\Adobe\CSXS.N).
 
 ## Transcription
@@ -84,9 +88,12 @@ Three layers, all built by `Tools/build.ps1`:
 
 `Tools/test.ps1` compiles `macOS/Tests` for Windows, adapted by `Tools/adapt.py` as the app's sources are, and runs them. They need a built app (`Tools/build.ps1 -Debug` is enough), an unlocked screen and a sound output.
 
+- `build.ps1 -Debug -KitOnly` stops after the kit: enough before the tests, once the app was built. Both only compile what has changed (`Build-Changed`), 3 files at once unless `-Jobs` says otherwise: more needs over 6 GB of memory.
+- They start once Windows has loaded the DLLs of the app (`Main.modulesAreLoaded`): Swift Testing goes through all of them, and crashes in Testing.dll on one that is let go of meanwhile.
 - They run in a folder of their own, `build\<processor>\tests\run`, with a copy of what comes with the app: nothing of theirs can get in an installer. As on the Mac, they have their own library and ports, but the real preferences of the app.
 - `Windows/Tests` has what they take from the Mac: `Lowpass.cpp`, a VST3 effect in place of Apple's low-pass Audio Unit; `TestTool.cpp`, in place of `/bin/cp` and the like for the pitch programs; `TestTools.swift`, which opens both and stands in for `sqlite3` and `say` (Parakeet's tests, once it's installed: Windows needs an English voice); `TestSockets.swift`, the sockets of the stand-ins for the DAWs.
 - What differs is in `adapt.py`: `TEST_RULES` for all of them, `ONLY_IN` for one file, with how many times it's there (it stops when the Mac's test has changed). `LEFT_OUT_TESTS` are those of what is only on the Mac (Logic Pro, Core MIDI's virtual sources, macOS's recognizer), or that look for a view of AppKit's that has another shape here (a button of an alert, the scroll view of a panel).
+- `UniverseDotsTests.swift` is Windows' own: the dots are really in the picture.
 - `SidebarClickTests.swift` and `SidebarDropTests.swift` are Windows' own, in place of those of the Mac that ask AppKit's lists, alerts and drags: they click where `NSWindow.frame(of:)` finds a text, and drop files with `NSWindow.drop`.
 - They run one after the other, in about a quarter of an hour: they share the keyboard and the front of the screen. Leave the mouse alone meanwhile.
 - A new test of the Mac runs here as it is, or fails: then it's the kit that is wrong, most of the time. Look there first.

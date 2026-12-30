@@ -896,6 +896,32 @@ void sd_cursor_set(int32_t cursor) {
     SetCursor(currentCursor);
 }
 
+void *sd_cursor_create(SDImage *image, int32_t x, int32_t y) {
+    BITMAPV5HEADER header = {sizeof header};
+    header.bV5Width = image->width;
+    header.bV5Height = -image->height;
+    header.bV5Planes = 1;
+    header.bV5BitCount = 32;
+    header.bV5Compression = BI_BITFIELDS;
+    header.bV5RedMask = 0xFF0000; header.bV5GreenMask = 0xFF00; header.bV5BlueMask = 0xFF; header.bV5AlphaMask = 0xFF000000;
+    void *pixels = nullptr;
+    HDC screen = GetDC(nullptr);
+    HBITMAP color = CreateDIBSection(screen, (BITMAPINFO *)&header, DIB_RGB_COLORS, &pixels, nullptr, 0);
+    ReleaseDC(nullptr, screen);
+    if (!color) return nullptr;
+    memcpy(pixels, image->pixels.data(), image->pixels.size());
+    // Not used with an alpha, but it has to be there.
+    std::vector<uint8_t> none((size_t)((image->width + 15) / 16 * 2) * image->height, 0);
+    HBITMAP mask = CreateBitmap(image->width, image->height, 1, 1, none.data());
+    ICONINFO info = {FALSE, (DWORD)x, (DWORD)y, mask, color};
+    HCURSOR cursor = (HCURSOR)CreateIconIndirect(&info);
+    DeleteObject(color);
+    DeleteObject(mask);
+    return cursor;
+}
+void sd_cursor_show(void *cursor) { currentCursor = (HCURSOR)cursor; SetCursor(currentCursor); }
+double sd_system_scale(void) { return GetDpiForSystem() / 96.0; }
+
 bool sd_run_once(double seconds) {
     DWORD wait = seconds > 3600 ? 3600000 : (DWORD)std::max(0.0, ceil(seconds * 1000));
     MsgWaitForMultipleObjectsEx(queue ? 1 : 0, &queue, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);

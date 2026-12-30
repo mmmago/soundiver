@@ -332,6 +332,8 @@ public protocol NSTextFieldDelegate: NSControlTextEditingDelegate {}
     public var selectedSegment = -1 { didSet { if selectedSegment != oldValue { needsDisplay = true } } }
     public var selectedSegmentBezelColor: NSColor? { didSet { needsDisplay = true } }
     public var segmentCount: Int { get { labels.count } set { while labels.count > newValue { labels.removeLast() }; while labels.count < newValue { labels.append("") }; needsDisplay = true } }
+    /// They're all like the control.
+    public func isEnabled(forSegment index: Int) -> Bool { isEnabled }
     public func label(forSegment index: Int) -> String? { labels.indices.contains(index) ? labels[index] : nil }
     public func setLabel(_ label: String, forSegment index: Int) { labels[index] = label; needsDisplay = true }
     public convenience init(labels: [String], trackingMode: SwitchTracking, target: Any?, action: Selector?) { self.init(frame: .zero); self.labels = labels; self.target = target as AnyObject?; self.action = action }

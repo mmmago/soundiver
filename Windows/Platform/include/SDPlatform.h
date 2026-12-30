@@ -65,6 +65,8 @@ void sd_draw_picture(SDContext *context, SDPicture *picture);
 
 /// BGRA premultiplied; copied. Any thread.
 SDImage *sd_image_create(const void *pixels, int32_t width, int32_t height, int32_t stride);
+/// The same with red first.
+SDImage *sd_image_create_rgba(const void *pixels, int32_t width, int32_t height, int32_t stride);
 /// PNG, JPEG, ICO… NULL when it can't be read.
 SDImage *sd_image_decode(const void *bytes, int64_t length);
 void sd_image_size(SDImage *image, int32_t *width, int32_t *height);
@@ -180,6 +182,11 @@ SDRect sd_screen_frame(SDWindow *window);
 
 /// 0 arrow, 1 text, 2 hand, 3 ↔, 4 ↕, 5 cross, 6 open hand, 7 closed hand, 8 not allowed.
 void sd_cursor_set(int32_t cursor);
+/// One made from a picture, with its hot spot in pixels.
+void *sd_cursor_create(SDImage *image, int32_t x, int32_t y);
+void sd_cursor_show(void *cursor);
+/// How many pixels a point has on the main screen.
+double sd_system_scale(void);
 SDPoint sd_mouse_location(void);
 int32_t sd_mouse_buttons(void);
 int32_t sd_modifiers(void);

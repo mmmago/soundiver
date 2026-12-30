@@ -60,7 +60,7 @@ public final class CGContext {
         if ownsMemory { memory?.deallocate() }
     }
 
-    /// The pixels, as they are now.
+    /// The pixels, as they are now. The app may write in them: they stay as long as nothing is drawn with the context afterwards.
     public var data: UnsafeMutableRawPointer? {
         if ownsContext { sd_context_flush(sd) }
         return memory
@@ -69,10 +69,8 @@ public final class CGContext {
     public func makeImage() -> CGImage? {
         guard let memory else { return nil }
         sd_context_flush(sd)
-        guard swapsColors else { return sd_image_create(memory, Int32(width), Int32(height), Int32(bytesPerRow)).map(CGImage.init(sd:)) }
-        // The app writes these pixels itself, red first.
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: [],
-                       provider: CGDataProvider(data: NSData(bytes: memory, length: bytesPerRow * height))!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        // Red first: pixels that the app writes itself.
+        return (swapsColors ? sd_image_create_rgba : sd_image_create)(memory, Int32(width), Int32(height), Int32(bytesPerRow)).map(CGImage.init(sd:))
     }
     public func flush() { if ownsContext { sd_context_flush(sd) } }
 

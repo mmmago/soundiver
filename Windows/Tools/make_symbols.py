@@ -21,7 +21,7 @@ sailboat.fill sailboat|scope crosshair|scribble.variable line-squiggle|shield.le
 slider.vertical.3 sliders-vertical|smallcircle.filled.circle circle-dot|sparkles sparkles|speaker.slash volume-x|speaker.wave.2 volume-2|square.and.arrow.down download|square.and.arrow.up upload
 square.stack.3d.down.right.fill layers|stop.fill square fill|theatermasks.fill drama|tram.fill tram-front|trash trash-2|wand.and.sparkles wand-sparkles|waveform audio-lines|waveform.slash audio-lines slash
 plus.magnifyingglass zoom-in|minus.magnifyingglass zoom-out|arrow.up.left.and.arrow.down.right maximize-2|text.magnifyingglass text-search|tag tag
-waveform.path.ecg.magnifyingglass activity|wind wind|wineglass.fill wine|wrench.and.screwdriver.fill wrench|xmark x|xmark.circle.fill circle-x cut
+waveform.path.ecg.magnifyingglass activity|waveform.badge.magnifyingglass audio-waveform|pencil pencil|cylinder.split.1x2 database|wind wind|wineglass.fill wine|wrench.and.screwdriver.fill wrench|xmark x|xmark.circle.fill circle-x cut
 """
 
 def path(e):

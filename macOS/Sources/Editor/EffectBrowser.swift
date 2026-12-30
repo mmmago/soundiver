@@ -38,7 +38,11 @@ struct EffectBrowser: View {
                 presetSection
                 Divider()
             }
-            if shown.isEmpty {
+            if shown.isEmpty, !catalog.isListed {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if shown.isEmpty {
                 ContentUnavailableView(catalog.plugins.isEmpty ? "No Effects" : "No Results", systemImage: "slider.vertical.3",
                                        description: Text(catalog.plugins.isEmpty ? "No Audio Unit or VST3 effect was found." : "No effect matches “\(search)”."))
                     .frame(maxHeight: .infinity)
@@ -66,19 +70,7 @@ struct EffectBrowser: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
             }
-            if let scan = catalog.scan {
-                Divider()
-                HStack(spacing: 6) {
-                    ProgressView().controlSize(.small)
-                    Text("Reading new plugins: \(scan.done) of \(scan.total)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                    Spacer()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-            }
+            EffectScanRow(catalog: catalog)
         }
         .frame(width: 400, height: 480)
         .onAppear {

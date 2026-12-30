@@ -14,7 +14,7 @@ with open(os.path.join(os.path.dirname(source), "project.yml"), encoding="utf-8"
     version = re.search(r'MARKETING_VERSION: "([\d.]+)"', file.read()).group(1)
 
 # What Windows doesn't have.
-left_out = ("LogicPro/",)
+left_out = ("LogicPro/", "Cubase/", "DaVinciResolve/", "CubaseTests.swift", "ResolveTests.swift")
 
 SELECTORS = {"insertNewline", "insertTab", "insertBacktab", "cancelOperation", "moveUp", "moveDown", "moveLeft", "moveRight", "deleteBackward", "deleteForward"}
 
@@ -80,6 +80,11 @@ ONLY_IN = {
                                  ("bundleIdentifier == ReaperClient.bundleIdentifier", "bundleIdentifier.isProgram(ReaperClient.bundleIdentifier)", 1), ("bundleIdentifier == SoundCraftClient.bundleIdentifier", "bundleIdentifier.isProgram(SoundCraftClient.bundleIdentifier)", 1),
                                  ("bundleIdentifier.hasPrefix(PremiereClient.bundleIdentifierPrefix)", "bundleIdentifier.isProgram(PremiereClient.bundleIdentifierPrefix)", 1)],
     "Settings/SpottedFilesSection.swift": [("(keeper.folder.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath", "keeper.folder.shownPath.trimmingCharacters(in: [\"\\\\\"])", 1)],
+    # The header is moved there, where the Mac scrolls what is around it.
+    "Browser/FileTableHeaderView.swift": [("superview?.bounds.maxX ?? bounds.maxX", "superview.map { $0.bounds.maxX - frame.minX } ?? bounds.maxX", 1)],
+    "Browser/FileColumnChoices.swift": [("NSTableView Columns v3 ", "NSTableView Columns ", 1)],
+    "Library/LibraryLocation.swift": [("(folder.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath", "folder.shownPath", 1)],
+    "Settings/LibraryFileRow.swift": [("(library.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath", "library.shownPath", 1)],
     "Browser/ExcludedFoldersSheet.swift": [("Text(path)", "Text(path.replacing(\"/\", with: \"\\\\\"))", 1), (".help(path)", ".help(path.replacing(\"/\", with: \"\\\\\"))", 1)],
     # The window's own space goes up, its content's down.
     "Browser/WindowDragHandleNSView.swift": [("frame?.hitTest(event.locationInWindow)", "window.view(at: event.locationInWindow)", 1), ("        let frame = window.contentView?.superview ?? window.contentView\n", "\n", 1)],
@@ -91,6 +96,9 @@ ONLY_IN = {
     # Without a console over the app.
     "Pitch/PitchProgram.swift": [("let process = Process()", "let process = QuietProcess()", 1), ("import Foundation", "import Foundation\nimport SoundiverKit", 1), ("input.path(percentEncoded: false),", "input.shownPath,", 1), ("output.path(percentEncoded: false),", "output.shownPath,", 1)],
     # The tests. A change of what is moved there is given in the plug-in's own window, and read where the audio thread has it.
+    "DatabaseSettingsTests.swift": [("\"/System/Library\"", "\"C:/Windows\"", 1)],
+    # Only the columns were kept there, not the sort, and only once the user had changed them: not a width set by the program.
+    "FileColumnTests.swift": [("$0.contains(\"Sort\")", "$0.contains(\"Columns\")", 1), ("former.sort == .description && !former.ascending", "former.sort == nil", 1)],
     "SamplerTests.swift": [
         (", effect = try #require(slot.processor as? AudioUnitEffect)", "", 1),
         (", UInt64(kLowPassParam_Resonance)] && slot.parameters[0].travel.isLogarithmic && slot.parameters[0].travel.low == 10)", ", 1])", 1),
@@ -177,7 +185,8 @@ ONLY_IN = {
     "SoundCraft/SoundCraftClient.swift": [("ai.storyteller.soundcraft", "soundcraft.exe", 1)],
     "Plugins/Host/HostModel.swift": [("AppIdentity.bundleIdentifier", "\"Soundiver.exe\"", 2)],
     "Plugins/Host/HostView.swift": [("withExtension: \"svg\"", "withExtension: \"png\"", 1)],
-    "Effects/ScannerProcess.swift": [("Bundle.soundiver.url(forAuxiliaryExecutable: \"PluginScanner\")", "Bundle.tool(\"PluginScanner\")", 1)],
+    "Effects/ScannerProcess.swift": [("Bundle.soundiver.url(forAuxiliaryExecutable: \"PluginScanner\")", "Bundle.tool(\"PluginScanner\")", 1),
+                                      ("let pid = process.processIdentifier\n", "let pid = process.processIdentifier; lowerPriority(of: pid)\n", 1)],
     # Parakeet is all there is to transcribe. Its libraries are the same: `Platform/Speech.cpp` takes the paths as Windows writes them.
     "Browser/TranscriptControl.swift": [("The language and the tracks are in", "The tracks are chosen in", 1)],
     "Browser/SidebarDialogs.swift": [("transcribed again, in another language for instance, from the start.", "transcribed again, from the start.", 1)],

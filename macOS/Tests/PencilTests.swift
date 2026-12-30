@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import os
 import Testing
 @testable import Soundiver

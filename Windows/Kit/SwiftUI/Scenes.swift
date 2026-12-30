@@ -1,5 +1,6 @@
 import Foundation
 import SDPlatform
+import WinSDK
 
 // The app: its windows and its menus.
 
@@ -47,8 +48,16 @@ extension Scene {
 }
 extension App {
     public static func main() {
+        var given = CommandLine.arguments.dropFirst()
+        // Opened by the one that is closing (`AppReopener`), whose number comes next: once it's gone, as any other.
+        if given.first == "-reopen" {
+            if let process = given.dropFirst().first.flatMap({ DWORD($0) }), let handle = OpenProcess(DWORD(SYNCHRONIZE), false, process) {
+                WaitForSingleObject(handle, INFINITE)
+                CloseHandle(handle)
+            }
+            given = given.dropFirst(2)
+        }
         // Open only once, but with options: the tests open another one aside.
-        let given = CommandLine.arguments.dropFirst()
         if !given.contains(where: { $0.hasPrefix("-") }) {
             // As full paths: the other one isn't in the same folder.
             let files = given.map { URL(filePath: $0).standardizedFileURL.path }.filter { FileManager.default.fileExists(atPath: $0) }

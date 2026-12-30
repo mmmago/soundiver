@@ -24,6 +24,16 @@ function Use-Tools([string]$for) {
     cmd /c "`"$studio\VC\Auxiliary\Build\vcvarsall.bat`" $name >nul 2>&1 && set" | ForEach-Object { if ($_ -match "^([^=]+)=(.*)$") { Set-Item "env:$($matches[1])" $matches[2] } }
 }
 function Get-Swift([string]$folder) { Get-ChildItem -Recurse $folder -Filter *.swift | ForEach-Object { $_.FullName -replace '\\', '/' } }
+# Compiles the Swift of a folder, not optimized, in $work\$name: only what changed since the last time, and what depends on it. $LASTEXITCODE says whether it compiles.
+function Build-Changed([string]$work, [string]$name, [string]$sources, [int]$jobs, [string[]]$more) {
+    New-Item -ItemType Directory -Force "$work\$name" | Out-Null
+    $files = @(Get-Swift $sources); $map = @{ "" = @{ "swift-dependencies" = "$work/$name/master.swiftdeps" -replace '\\', '/' } }
+    foreach ($file in $files) { $one = "$work/$name/$(($file.Substring($sources.Length + 1) -replace '[/\\]', '_') -replace '\.swift$')" -replace '\\', '/'; $map[$file] = @{ object = "$one.obj"; "swift-dependencies" = "$one.swiftdeps" } }
+    # Those of the sources that are gone would be linked too, and those of the other way of building.
+    $names = @($files | ForEach-Object { [IO.Path]::GetFileName($map[$_].object) }); Get-ChildItem "$work\$name\*" -Include *.obj, *.o | Where-Object { $_.Name -notin $names } | Remove-Item
+    [IO.File]::WriteAllText("$work\$name.json", ($map | ConvertTo-Json -Depth 4)); Write-Lines "$work\$name.rsp" $files
+    swiftc -target $target -swift-version 6 -parse-as-library -Onone -enable-batch-mode -j $jobs -incremental -output-file-map "$work\$name.json" -I "$windows\Platform\include" @more -c "@$work\$name.rsp"
+}
 function Write-Lines([string]$path, $lines) { [IO.File]::WriteAllLines($path, [string[]]$lines) }
 
 # The C++: what talks to Windows, and the VST3 host shared with the Mac.

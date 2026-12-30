@@ -113,9 +113,18 @@ extension CGRect {
 
 @MainActor public final class NSCursor {
     let index: Int32
+    /// Windows' own, made from a picture: never let go of, as there are few of them.
+    private var made: UnsafeMutableRawPointer?
     private static var stack: [NSCursor] = []
     static var shown = arrow
     init(_ index: Int32) { self.index = index }
+    /// The hot spot is from its top left corner.
+    public init(image: NSImage, hotSpot: NSPoint) {
+        index = 0
+        let scale = CGFloat(sd_system_scale())
+        guard let picture = image.cgImage(forProposedRect: nil, context: nil, hints: [.ctm: NSAffineTransform(transform: AffineTransform(scale: scale))]) else { return }
+        made = sd_cursor_create(picture.sd, Int32((hotSpot.x * scale).rounded()), Int32((hotSpot.y * scale).rounded()))
+    }
     public static let arrow = NSCursor(0), iBeam = NSCursor(1), pointingHand = NSCursor(2), resizeLeftRight = NSCursor(3), resizeUpDown = NSCursor(4), crosshair = NSCursor(5)
     public static let openHand = NSCursor(6), closedHand = NSCursor(7), operationNotAllowed = NSCursor(8), columnResize = NSCursor(3), rowResize = NSCursor(4)
     public static let resizeLeft = NSCursor(3), resizeRight = NSCursor(3), resizeUp = NSCursor(4), resizeDown = NSCursor(4)
@@ -129,7 +138,7 @@ extension CGRect {
     }
     private static let diagonal = NSCursor(9)
     public static var current: NSCursor { shown }
-    public func set() { Self.shown = self; sd_cursor_set(index) }
+    public func set() { Self.shown = self; if let made { sd_cursor_show(made) } else { sd_cursor_set(index) } }
     public func push() { Self.stack.append(Self.shown); set() }
     public func pop() { Self.pop() }
     public static func pop() { (stack.popLast() ?? .arrow).set() }

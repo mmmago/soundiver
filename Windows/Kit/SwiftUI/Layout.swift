@@ -242,7 +242,11 @@ struct VerticalGrid: Arrangement, Equatable {
         let c = columns(size.width), r = rows(boxes, c)
         var y: CGFloat = 0
         for (n, height) in r.enumerated() {
-            for (box, column) in zip(boxes[(n * c.count)...], c) { let q = Proposal(width: column.width), s = box.fit(q); box.place(CGPoint(x: column.x + (column.width - s.width) / 2, y: y + (height - s.height) / 2), q) }
+            for (i, (box, column)) in zip(boxes[(n * c.count)...], c).enumerated() {
+                // An adaptive one says it for all that it makes.
+                let q = Proposal(width: column.width), place = (items[min(i, items.count - 1)].alignment ?? .center).place(box.fit(q), in: CGSize(width: column.width, height: height))
+                box.place(CGPoint(x: column.x + place.x, y: y + place.y), q)
+            }
             y += height + spacing
         }
     }

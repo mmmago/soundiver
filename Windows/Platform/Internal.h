@@ -84,9 +84,11 @@ struct SDContext {
     void *pixels = nullptr;
     int width = 0, height = 0, stride = 0;
     bool isBitmap = false;
+    /// Something may have been drawn since `pixels` were last read. Otherwise they may be the app's own, written straight there: they stay.
+    bool isTouched = false;
     ComPtr<ID2D1RenderTarget> bitmapTarget;
 
-    ID2D1DeviceContext *dc() { return surfaces.back().dc.Get(); }
+    ID2D1DeviceContext *dc() { isTouched = true; return surfaces.back().dc.Get(); }
     State &state() { return states.back(); }
 };
 SDContext *makeContext(ComPtr<ID2D1DeviceContext> dc);

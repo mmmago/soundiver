@@ -109,7 +109,7 @@ SDContext *sd_bitmap_context_create(void *pixels, int32_t width, int32_t height,
 }
 
 void sd_context_flush(SDContext *context) {
-    if (!context->isBitmap || context->surfaces.size() != 1) return;
+    if (!context->isBitmap || !context->isTouched || context->surfaces.size() != 1) return;
     auto dc = context->dc();
     // Its clips go while the pixels are read, then come back.
     for (size_t s = context->states.size(); s-- > 0;)
@@ -130,6 +130,7 @@ void sd_context_flush(SDContext *context) {
     for (auto &state : context->states)
         for (auto &clip : state.clips) push(dc, clip);
     applyState(context);
+    context->isTouched = false;
 }
 
 void sd_context_release(SDContext *context) {
@@ -480,6 +481,19 @@ SDImage *sd_image_create(const void *pixels, int32_t width, int32_t height, int3
     image->height = height;
     image->pixels.resize((size_t)width * height * 4);
     if (pixels) for (int y = 0; y < height; y++) memcpy(image->pixels.data() + (size_t)y * width * 4, (const uint8_t *)pixels + (size_t)y * stride, (size_t)width * 4);
+    return image;
+}
+
+SDImage *sd_image_create_rgba(const void *pixels, int32_t width, int32_t height, int32_t stride) {
+    auto image = new SDImage();
+    image->width = width;
+    image->height = height;
+    image->pixels.resize((size_t)width * height * 4);
+    for (int y = 0; y < height; y++) {
+        auto from = (const uint32_t *)((const uint8_t *)pixels + (size_t)y * stride);
+        auto to = (uint32_t *)(image->pixels.data() + (size_t)y * width * 4);
+        for (int x = 0; x < width; x++) to[x] = (from[x] & 0xFF00FF00) | (from[x] & 0xFF) << 16 | (from[x] >> 16 & 0xFF);
+    }
     return image;
 }
 

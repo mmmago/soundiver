@@ -96,7 +96,7 @@ targetTemplates:
       - path: Sources/Audio
         excludes: [MultiMonoFile.swift, MultiMonoGroup.swift]
       - path: Sources/Editor
-        includes: [AddEffectButton.swift, ControlMotion.swift, EffectAlerts.swift, EffectBrowser.swift, EffectBrowserRow.swift, EffectChainBar.swift, EffectChip.swift, EffectPresetRow.swift, FaderDrawing.swift, HoverKeys.swift, KnobNSView.swift, LevelMeterNSView.swift, LevelMeterState.swift, MeterLamps.swift, MotionFollower.swift, "NSImage+Bitmap.swift", PillNSSlider.swift, PillSlider.swift, QuickBitmap.swift, ResettableNSSlider.swift, ResettableSlider.swift, Steady.swift, TimeRuler.swift]
+        includes: [AddEffectButton.swift, ControlMotion.swift, EffectAlerts.swift, EffectBrowser.swift, EffectBrowserRow.swift, EffectChainBar.swift, EffectChip.swift, EffectPresetRow.swift, EffectScanRow.swift, FaderDrawing.swift, HoverKeys.swift, KnobNSView.swift, LevelMeterNSView.swift, LevelMeterState.swift, MeterLamps.swift, MotionFollower.swift, "NSImage+Bitmap.swift", PillNSSlider.swift, PillSlider.swift, QuickBitmap.swift, ResettableNSSlider.swift, ResettableSlider.swift, Steady.swift, TimeRuler.swift]
       - path: Sources/Effects
       - path: Sources/Pitch
       - path: Sources/ProTools

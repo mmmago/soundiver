@@ -85,7 +85,7 @@ struct SmoothScroll {
         contentView.scroll(to: contentView.constrainBoundsRect(contentView.bounds).origin)
         placeHeader()
     }
-    private func placeHeader() { if let table = documentView as? NSTableView, let header = table.headerView { header.frame = NSRect(x: -contentView.bounds.minX, y: 0, width: max(table.frame.width, bounds.width + contentView.bounds.minX), height: header.frame.height) } }
+    private func placeHeader() { if let table = documentView as? NSTableView, let header = table.headerView { header.frame = NSRect(x: -contentView.bounds.minX, y: 0, width: max(table.frame.width, bounds.width + contentView.bounds.minX), height: header.frame.height); header.needsLayout = true } }
     func scrolled() { placeHeader(); (documentView as? NSTableView)?.scrolled(); window?.invalidate(self) }
     public func reflectScrolledClipView(_ clip: NSClipView) { window?.invalidate(self) }
 

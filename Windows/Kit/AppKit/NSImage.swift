@@ -45,8 +45,12 @@ public final class NSBitmapImageRep: NSImageRep {
 /// Pixels, a symbol, or what a closure draws.
 public final class NSImage: NSObject, @unchecked Sendable {
     public struct SymbolConfiguration: Sendable {
-        let pointSize: CGFloat, weight: NSFont.Weight
-        public init(pointSize: CGFloat, weight: NSFont.Weight) { self.pointSize = pointSize; self.weight = weight }
+        let pointSize: CGFloat?, weight: NSFont.Weight, color: NSColor?
+        public init(pointSize: CGFloat, weight: NSFont.Weight) { self.pointSize = pointSize; self.weight = weight; color = nil }
+        /// Only the first one: the symbols have a single one.
+        public init(paletteColors: [NSColor]) { pointSize = nil; weight = .regular; color = paletteColors.first }
+        private init(_ pointSize: CGFloat?, _ weight: NSFont.Weight, _ color: NSColor?) { self.pointSize = pointSize; self.weight = weight; self.color = color }
+        public func applying(_ other: Self) -> Self { Self(other.pointSize ?? pointSize, other.pointSize == nil ? weight : other.weight, other.color ?? color) }
     }
     public enum ResizingMode: Sendable { case tile, stretch }
     public var size: CGSize
@@ -55,6 +59,7 @@ public final class NSImage: NSObject, @unchecked Sendable {
     public private(set) var representations: [NSImageRep] = []
     let symbol: Symbol?
     let symbolWeight: Int32
+    private var symbolColor: NSColor?
     private let drawing: ((CGRect) -> Bool)?
     private let isDrawingFlipped: Bool
 
@@ -92,7 +97,8 @@ public final class NSImage: NSObject, @unchecked Sendable {
 
     public func withSymbolConfiguration(_ configuration: SymbolConfiguration) -> NSImage? {
         guard let symbol else { return self }
-        let new = NSImage(symbol: symbol, pointSize: configuration.pointSize, weight: configuration.weight.css)
+        let new = NSImage(symbol: symbol, pointSize: configuration.pointSize ?? 13, weight: configuration.weight.css)
+        new.symbolColor = configuration.color
         new.accessibilityDescription = accessibilityDescription
         return new
     }
@@ -130,7 +136,7 @@ public final class NSImage: NSObject, @unchecked Sendable {
     /// At zero, y down, in `color` for a template.
     @MainActor func draw(upright context: CGContext, size target: CGSize, color: SDColor?, alpha: CGFloat = 1) {
         if let symbol {
-            symbol.draw(in: context, rect: CGRect(origin: .zero, size: target), weight: symbolWeight, color: (color ?? NSColor.labelColor.resolved()).faded(Double(alpha)))
+            symbol.draw(in: context, rect: CGRect(origin: .zero, size: target), weight: symbolWeight, color: (color ?? (symbolColor ?? .labelColor).resolved()).faded(Double(alpha)))
         } else if let drawing {
             context.saveGState()
             if isTemplate, let color { context.setInk(color.faded(Double(alpha))) }

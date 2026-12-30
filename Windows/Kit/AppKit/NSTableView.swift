@@ -100,7 +100,21 @@ extension NSTableViewDelegate {
 
     public var numberOfColumns: Int { tableColumns.count }
     public var numberOfRows: Int { count }
-    public func addTableColumn(_ column: NSTableColumn) { column.table = self; tableColumns.append(column); columnsChanged() }
+    public func addTableColumn(_ column: NSTableColumn) {
+        column.table = self
+        tableColumns.append(column)
+        // The rows that are there already have the others.
+        for (row, view) in rowViews { addCell(column, to: view, row); view.updateCells() }
+        columnsChanged()
+    }
+    public func removeTableColumn(_ column: NSTableColumn) {
+        guard let index = tableColumns.firstIndex(where: { $0 === column }) else { return }
+        tableColumns.remove(at: index)
+        column.table = nil
+        for view in rowViews.values { view.cells.removeValue(forKey: ObjectIdentifier(column)).map(put) }
+        columnsChanged()
+        saveColumns()
+    }
     public func column(withIdentifier identifier: NSUserInterfaceItemIdentifier) -> Int { tableColumns.firstIndex { $0.identifier == identifier } ?? -1 }
     public func moveColumn(_ from: Int, toColumn to: Int) {
         guard from != to, tableColumns.indices.contains(from), tableColumns.indices.contains(to) else { return }
@@ -111,16 +125,20 @@ extension NSTableViewDelegate {
     }
     fileprivate func columnResized(_ column: NSTableColumn) {
         columnsChanged()
-        delegate?.tableViewColumnDidResize(Notification(name: Notification.Name("NSTableViewColumnDidResize"), object: self))
+        delegate?.tableViewColumnDidResize(Notification(name: Notification.Name("NSTableViewColumnDidResize"), object: self, userInfo: ["NSTableColumn": column]))
         saveColumns()
     }
     private func columnsChanged() { tile(); headerView?.needsDisplay = true; headerView?.needsLayout = true }
     public var autosaveName: String?
     public var autosaveTableColumns = false { didSet { if autosaveTableColumns, !oldValue { restoreColumns() } } }
     private var key: String { "NSTableView Columns \(autosaveName ?? "")" }
-    private func saveColumns() { if autosaveTableColumns, autosaveName != nil { UserDefaults.standard.set(tableColumns.map { "\($0.identifier.rawValue)=\($0.width)" }, forKey: key) } }
+    /// Each width given back would save the columns in the order they have before theirs is.
+    private var isRestoringColumns = false
+    private func saveColumns() { if autosaveTableColumns, !isRestoringColumns, autosaveName != nil { UserDefaults.standard.set(tableColumns.map { "\($0.identifier.rawValue)=\($0.width)" }, forKey: key) } }
     private func restoreColumns() {
         guard let saved = UserDefaults.standard.array(forKey: key) as? [String] else { return }
+        isRestoringColumns = true
+        defer { isRestoringColumns = false }
         let entries = saved.compactMap { entry in entry.split(separator: "=").count == 2 ? (String(entry.split(separator: "=")[0]), Double(entry.split(separator: "=")[1]) ?? 0) : nil }
         for (name, width) in entries { if let column = tableColumns.first(where: { $0.identifier.rawValue == name }), width > 0 { column.width = width } }
         let order = entries.map(\.0)
@@ -159,8 +177,11 @@ extension NSTableViewDelegate {
         if let index = spareRows.lastIndex(where: { $0.identifier == identifier }) { return spareRows.remove(at: index) }
         return spareCells[identifier]?.popLast()
     }
+    /// Aside, for another row.
+    private func put(_ cell: NSView) { cell.removeFromSuperview(); if let name = cell.identifier { spareCells[name, default: []].append(cell) } }
+    private func addCell(_ column: NSTableColumn, to view: NSTableRowView, _ row: Int) { if let cell = delegate?.tableView(self, viewFor: column, row: row) { view.cells[ObjectIdentifier(column)] = cell; view.addSubview(cell) } }
     private func recycle(_ view: NSTableRowView) {
-        for cell in view.cells.values { cell.removeFromSuperview(); if let name = cell.identifier { spareCells[name, default: []].append(cell) } }
+        view.cells.values.forEach(put)
         view.cells = [:]
         view.removeFromSuperview()
         if view.identifier != nil, spareRows.count < 80 { spareRows.append(view) }
@@ -186,7 +207,7 @@ extension NSTableViewDelegate {
         let view = delegate?.tableView(self, rowViewForRow: row) ?? NSTableRowView(frame: .zero)
         view.row = row
         rowViews[row] = view
-        for column in tableColumns { if let cell = delegate?.tableView(self, viewFor: column, row: row) { view.cells[ObjectIdentifier(column)] = cell; view.addSubview(cell) } }
+        for column in tableColumns { addCell(column, to: view, row) }
         view.isSelected = selectedRowIndexes.contains(row)
         view.isEmphasized = isEmphasized
         view.updateCells()

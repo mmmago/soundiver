@@ -66,7 +66,7 @@ final class PresentedHost: HostView {
 @MainActor final class PresentedWindow {
     let kind: PresentationKind, window: NSWindow, host = PresentedHost(frame: .zero)
     private weak var owner: NSWindow?
-    var anchor: () -> (HostView, CGRect)? = { nil }, wantsToClose: () -> Void = {}
+    var anchor: () -> (NSView, CGRect)? = { nil }, wantsToClose: () -> Void = {}
     private var monitor: Any?, observer: (any NSObjectProtocol)?, isPlacing = false
 
     init(_ kind: PresentationKind, owner: NSWindow) {
@@ -118,7 +118,7 @@ final class PresentedHost: HostView {
         var frame = CGRect(origin: .zero, size: CGSize(width: min(size.width, screen.width), height: min(size.height, screen.height)))
         let now = CGRect(sd_window_frame(window.sd))
         if case .popover(let edge) = kind, let (from, rect) = anchor(), let above = from.window {
-            let o = from.toRoot(rect.origin), w = CGRect(sd_window_frame(above.sd)), a = CGRect(x: w.minX + o.x, y: w.minY + above.stripHeight + o.y, width: rect.width, height: rect.height), gap: CGFloat = 6
+            let corners = (from.toRoot(rect.origin), from.toRoot(CGPoint(x: rect.minX, y: rect.maxY))), o = corners.0.y < corners.1.y ? corners.0 : corners.1, w = CGRect(sd_window_frame(above.sd)), a = CGRect(x: w.minX + o.x, y: w.minY + above.stripHeight + o.y, width: rect.width, height: rect.height), gap: CGFloat = 6
             var edge = edge
             // On the other side when there's no room.
             switch edge {
@@ -148,6 +148,41 @@ final class PresentedHost: HostView {
         guard window.sd != nil else { return }
         if case .popover = kind { let hadKeyboard = window.isKeyWindow; if hadKeyboard, let owner, owner.sd != nil { owner.makeKey() }; window.orderOut(nil); window.destroy() } else { owner?.end(sheet: window) }
     }
+}
+
+/// What a view of AppKit opens beside a part of it: `NSHostingController`'s view, in the same window as `popover`'s.
+@MainActor public final class NSPopover: NSResponder {
+    public enum Behavior: Int, Sendable { case applicationDefined, transient, semitransient }
+    /// Always closed by a click elsewhere.
+    public var behavior = Behavior.applicationDefined
+    public var contentViewController: NSViewController?
+    private var open: PresentedWindow?
+    public var isShown: Bool { open != nil }
+
+    public func show(relativeTo rect: NSRect, of view: NSView, preferredEdge: NSRectEdge) {
+        guard open == nil, let owner = view.window, owner.sd != nil, let content = contentViewController as? any PopoverContent else { return }
+        let window = PresentedWindow(.popover(preferredEdge), owner: owner)
+        open = window
+        window.anchor = { [weak view] in view.map { ($0, rect) } }
+        // Kept while it's open, as the Mac does.
+        window.wantsToClose = { self.close() }
+        var env = EnvironmentValues()
+        env.dismiss = DismissAction { [weak self] in self?.close() }
+        content.show(in: window.host, env)
+        window.show()
+    }
+    public func close() {
+        guard let window = open else { return }
+        open = nil
+        Updates.after { window.wantsToClose = {}; window.close() }
+    }
+}
+@MainActor private protocol PopoverContent { func show(in host: HostView, _ env: EnvironmentValues) }
+@MainActor public final class NSHostingController<Content: View>: NSViewController, PopoverContent {
+    public let rootView: Content
+    public init(rootView: Content) { self.rootView = rootView; super.init() }
+    public required init?(coder: NSCoder) { fatalError() }
+    fileprivate func show(in host: HostView, _ env: EnvironmentValues) { host.show(rootView, env: env) }
 }
 
 struct Popovered<Content: View, P: View>: View {
