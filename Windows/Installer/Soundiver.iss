@@ -82,3 +82,12 @@ function IsUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
 end;
+
+{ The MIDI port for Cubase, which the app adds when the user asks for it: only an administrator can take it out of Windows. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Answer: Integer;
+begin
+  if (CurUninstallStep = usUninstall) and DirExists(ExpandConstant('{win}\Soundiver')) then
+    ShellExec('runas', ExpandConstant('{app}\Extensions\Soundiver MIDI Port.exe'), '/remove', '', SW_SHOW, ewWaitUntilTerminated, Answer);
+end;

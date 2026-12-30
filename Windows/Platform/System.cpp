@@ -36,6 +36,72 @@ uint16_t *sd_clipboard_text(void) {
     return result;
 }
 
+/// Another app may have it for a moment.
+static bool openClipboard() {
+    for (int i = 0; i < 20; i++) { if (OpenClipboard(nullptr)) return true; Sleep(10); }
+    return false;
+}
+static void setClipboard(UINT format, const void *bytes, size_t size) {
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, std::max<size_t>(size, 1));
+    if (!memory) return;
+    memcpy(GlobalLock(memory), bytes, size);
+    GlobalUnlock(memory);
+    if (!SetClipboardData(format, memory)) GlobalFree(memory);
+}
+
+struct SDClipboard { std::vector<std::pair<UINT, std::vector<uint8_t>>> formats; };
+
+SDClipboard *sd_clipboard_keep(void) {
+    if (!openClipboard()) return nullptr;
+    auto kept = new SDClipboard;
+    // OLE's own say which app has the rest, for as long as it does.
+    const UINT object = RegisterClipboardFormatW(L"DataObject"), described = RegisterClipboardFormatW(L"Ole Private Data");
+    for (UINT format = 0; (format = EnumClipboardFormats(format));) {
+        // Those that aren't memory: Windows makes a bitmap again from CF_DIB, which comes with it.
+        if (format == CF_BITMAP || format == CF_DSPBITMAP || format == CF_PALETTE || format == CF_METAFILEPICT || format == CF_DSPMETAFILEPICT || format == CF_ENHMETAFILE || format == CF_DSPENHMETAFILE
+            || format == CF_OWNERDISPLAY || (format >= CF_PRIVATEFIRST && format <= CF_GDIOBJLAST) || format == object || format == described) continue;
+        HANDLE memory = GetClipboardData(format);
+        const void *bytes = memory ? GlobalLock(memory) : nullptr;
+        if (!bytes) continue;
+        kept->formats.emplace_back(format, std::vector<uint8_t>((const uint8_t *)bytes, (const uint8_t *)bytes + GlobalSize(memory)));
+        GlobalUnlock(memory);
+    }
+    CloseClipboard();
+    return kept;
+}
+void sd_clipboard_release(SDClipboard *kept) { delete kept; }
+
+uint32_t sd_clipboard_put_file(const uint16_t *path) {
+    if (!openClipboard()) return 0;
+    EmptyClipboard();
+    std::wstring name = (const wchar_t *)path;
+    // Ends with an empty name.
+    std::vector<uint8_t> list(sizeof(DROPFILES) + (name.size() + 2) * sizeof(wchar_t));
+    auto header = (DROPFILES *)list.data();
+    header->pFiles = sizeof(DROPFILES);
+    header->fWide = TRUE;
+    memcpy(list.data() + sizeof(DROPFILES), name.c_str(), name.size() * sizeof(wchar_t));
+    setClipboard(CF_HDROP, list.data(), list.size());
+    const DWORD copy = DROPEFFECT_COPY;
+    setClipboard(RegisterClipboardFormatW(L"Preferred DropEffect"), &copy, sizeof copy);
+    setClipboard(RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing"), &copy, sizeof copy);
+    CloseClipboard();
+    return GetClipboardSequenceNumber();
+}
+
+uint32_t sd_clipboard_put_back(SDClipboard *kept) {
+    if (!openClipboard()) return 0;
+    EmptyClipboard();
+    for (auto &[format, bytes] : kept->formats) setClipboard(format, bytes.data(), bytes.size());
+    // It was there already.
+    const DWORD no = 0;
+    if (!kept->formats.empty()) setClipboard(RegisterClipboardFormatW(L"CanIncludeInClipboardHistory"), &no, sizeof no);
+    CloseClipboard();
+    return GetClipboardSequenceNumber();
+}
+
+uint32_t sd_clipboard_number(void) { return GetClipboardSequenceNumber(); }
+
 // MARK: Dragging files out
 
 struct DropSource : IDropSource {
@@ -200,6 +266,23 @@ uint16_t *sd_running_apps(void) {
     std::wstring list;
     for (auto &name : names) list += name + L"\n";
     return copyOf(list);
+}
+
+uint16_t *sd_running_app_path(const uint16_t *name) {
+    uint16_t *found = nullptr;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W entry = {sizeof entry};
+    for (BOOL more = Process32FirstW(snapshot, &entry); more && !found; more = Process32NextW(snapshot, &entry)) {
+        if (_wcsicmp(entry.szExeFile, (const wchar_t *)name)) continue;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
+        if (!process) continue;
+        wchar_t path[1024];
+        DWORD size = 1024;
+        if (QueryFullProcessImageNameW(process, 0, path, &size)) found = copyOf(path);
+        CloseHandle(process);
+    }
+    CloseHandle(snapshot);
+    return found;
 }
 
 uint16_t *sd_app_path(const uint16_t *name) {

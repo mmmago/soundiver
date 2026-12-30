@@ -339,8 +339,19 @@ void sd_kill(int32_t process);
 /// A variable of the user's environment, for the apps opened from now on. NULL takes it out.
 bool sd_environment_set(const uint16_t *name, const uint16_t *value);
 
+/// A named pipe of this session that another program connects to, one at a time, again and again: messages both ways, of 64 KB at most. `received`, on a
+/// thread of its own. While somebody else has that name, it waits for it.
+typedef struct SDPipe SDPipe;
+SDPipe *sd_pipe_open(const uint16_t *name, void *user, void (*received)(void *user, const uint8_t *bytes, int32_t count));
+/// false when nobody is there.
+bool sd_pipe_send(SDPipe *pipe, const uint8_t *bytes, int32_t count);
+/// Nothing is received any more once it's done.
+void sd_pipe_close(SDPipe *pipe);
+
 // ---- MIDI
 
+/// Whether Windows knows the port for Cubase (CubasePort), in the version that this app has.
+bool sd_cubase_port_is_there(void);
 /// The names of the connected inputs, one per line, to free.
 uint16_t *sd_midi_inputs(void);
 typedef struct SDMIDIInput SDMIDIInput;
@@ -353,6 +364,15 @@ void sd_midi_close(SDMIDIInput *input);
 bool sd_clipboard_set(const uint16_t *text);
 /// To free with `sd_free`. NULL without text.
 uint16_t *sd_clipboard_text(void);
+/// What the clipboard has, whatever it is, to be put back or let go of. NULL when it can't be read.
+typedef struct SDClipboard SDClipboard;
+SDClipboard *sd_clipboard_keep(void);
+void sd_clipboard_release(SDClipboard *kept);
+/// They return the number of the clipboard's contents from then on, 0 when another app keeps it. Neither goes in its history.
+uint32_t sd_clipboard_put_file(const uint16_t *path);
+uint32_t sd_clipboard_put_back(SDClipboard *kept);
+/// Another number: something else was copied.
+uint32_t sd_clipboard_number(void);
 void sd_free(void *pointer);
 /// Drags files out of the app, as a copy. Returns whether they were dropped somewhere.
 bool sd_drag_files(const uint16_t *const *paths, int32_t count, SDImage *image, double x, double y);
@@ -364,6 +384,8 @@ void sd_reveal(const uint16_t *const *paths, int32_t count);
 void sd_open(const uint16_t *target);
 /// Starts a program with its arguments, without waiting for it.
 bool sd_start(const uint16_t *program, const uint16_t *arguments);
+/// Windows asks the user first. Waits for its answer: never on the main thread. -1 when the user refused, 1 when it can't be started.
+int32_t sd_run_as_administrator(const uint16_t *program, const uint16_t *arguments);
 /// A program or a DLL that is open: Windows won't replace it. false when there's no such file.
 bool sd_is_in_use(const uint16_t *path);
 bool sd_recycle(const uint16_t *path);
@@ -373,6 +395,8 @@ uint16_t sd_key_character(int32_t key, int32_t scan, bool shift);
 int32_t sd_key_for_scan(int32_t scan);
 /// The names (exe) of the apps that run, one per line, to free.
 uint16_t *sd_running_apps(void);
+/// The file of one that runs, by its name, to free.
+uint16_t *sd_running_app_path(const uint16_t *name);
 /// Where an app is, from its file's name ("App Paths", which installers write). Nothing when it isn't there.
 uint16_t *sd_app_path(const uint16_t *name);
 bool sd_activate_app(const uint16_t *name);

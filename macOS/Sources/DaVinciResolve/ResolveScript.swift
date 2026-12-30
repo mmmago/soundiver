@@ -141,7 +141,8 @@ enum ResolveScript {
         return {"end": (clip.GetEnd(True) - timeline.GetStartFrame()) / rate, "track": track, "trackName": timeline.GetTrackName("audio", track)}
 
     try:
-        request = json.load(sys.stdin)
+        # Not as text: Windows would take it for something else than UTF-8.
+        request = json.loads(sys.stdin.buffer.read())
         answer = {"ok": True, "result": {"state": state, "place": place}[request["command"]](request)}
     except Refused as error:
         answer = {"ok": False, "code": error.code, "error": str(error)}

@@ -22,6 +22,19 @@ enum TestTools {
         return found
     }
 
+    /// Where Swift's own Python is.
+    static let python: URL? = {
+        let swift = URL(filePath: ProcessInfo.processInfo.environment["LOCALAPPDATA"] ?? "C:/").appending(path: "Programs/Swift")
+        let versions = (try? FileManager.default.contentsOfDirectory(at: swift, includingPropertiesForKeys: nil)) ?? []
+        return versions.filter { $0.lastPathComponent.hasPrefix("Python-") }.map { $0.appending(path: "usr/bin") }.first { FileManager.default.fileExists(atPath: $0.appending(path: "python.exe").filePath) }
+    }()
+    /// It finds the modules that are beside it.
+    static func python(in folder: URL) throws -> URL {
+        guard let python else { throw CocoaError(.fileNoSuchFile) }
+        for file in try FileManager.default.contentsOfDirectory(at: python, includingPropertiesForKeys: nil) { try FileManager.default.copyItem(at: file, to: folder.appending(path: file.lastPathComponent)) }
+        return folder.appending(path: "python.exe")
+    }
+
     /// As the sqlite3 command: the first value of each row, one per line.
     static func sqlite(_ sql: String, in location: URL) -> String {
         var handle: OpaquePointer?

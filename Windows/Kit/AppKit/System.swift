@@ -12,6 +12,7 @@ public final class NSRunningApplication: Sendable {
     /// The app's file, in place of an identifier: "Pro Tools.exe". Apps are found by how it begins, since some have their version in it.
     public var bundleIdentifier: String? { executableName }
     public var localizedName: String? { (executableName as NSString).deletingPathExtension }
+    public var executableURL: URL? { String(taking: executableName.withWide { sd_running_app_path($0) }).map { URL(filePath: $0) } }
     @discardableResult public func activate(options: Any? = nil) -> Bool { executableName.withWide { sd_activate_app($0) } }
     public static func runningApplications(withBundleIdentifier identifier: String) -> [NSRunningApplication] { NSWorkspace.shared.runningApplications.filter { $0.executableName.isProgram(identifier) } }
 }

@@ -18,6 +18,14 @@ $path = $env:Path
 Use-Tools x64
 cl /nologo /std:c++17 /EHsc /O2 /MT /LD /utf-8 /W3 "$mac\ReaperPlugin\reaper_soundiver.cpp" /Fo"$build\reaper.obj" /Fe"$app\Extensions\reaper_soundiver-x64.dll" /link /IMPLIB:"$build\reaper.lib" ws2_32.lib
 if ($LASTEXITCODE) { Stop-Build "The extension for REAPER doesn't compile." }
+# The MIDI port for Cubase, which is for Intel too, in the program that installs it.
+$port = "$build\port"; New-Item -ItemType Directory -Force $port | Out-Null
+cl /nologo /std:c++17 /EHsc /O2 /MT /LD /utf-8 /W3 "$windows\CubasePort\port.cpp" /Fo"$port\port.obj" /Fe"$port\SoundiverSpot.dll" /link "/DEF:$windows\CubasePort\port.def" /IMPLIB:"$port\port.lib" winmm.lib
+if ($LASTEXITCODE) { Stop-Build "The MIDI port for Cubase doesn't compile." }
+rc /nologo /dSD_VERSION=$version "/dSD_VERSION_NUMBERS=$numbers" /i $port /fo "$port\setup.res" "$windows\CubasePort\setup.rc"
+if ($LASTEXITCODE) { Stop-Build "The resources of the MIDI port don't compile." }
+cl /nologo /std:c++17 /EHsc /O2 /MT /utf-8 /W3 "$windows\CubasePort\setup.cpp" /Fo"$port\setup.obj" /Fe"$app\Extensions\Soundiver MIDI Port.exe" /link "$port\setup.res" /SUBSYSTEM:WINDOWS /MANIFEST:EMBED "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'" advapi32.lib
+if ($LASTEXITCODE) { Stop-Build "The installer of the MIDI port doesn't compile." }
 $env:Path = $path
 Use-Tools $Processor
 

@@ -14,7 +14,7 @@ with open(os.path.join(os.path.dirname(source), "project.yml"), encoding="utf-8"
     version = re.search(r'MARKETING_VERSION: "([\d.]+)"', file.read()).group(1)
 
 # What Windows doesn't have.
-left_out = ("LogicPro/", "Cubase/", "DaVinciResolve/", "CubaseTests.swift", "ResolveTests.swift")
+left_out = ("LogicPro/", "CubaseTests.swift")
 
 SELECTORS = {"insertNewline", "insertTab", "insertBacktab", "cancelOperation", "moveUp", "moveDown", "moveLeft", "moveRight", "deleteBackward", "deleteForward"}
 
@@ -74,11 +74,31 @@ ONLY_IN = {
     "Sampler/SamplerPitchBlock.swift": [("Spacer(minLength: 4)", "Spacer(minLength: 2)", 2)],
     "App/KeyAction.swift": [(", .control)", ", .option)", 5)],
     "App/KeyShortcut.swift": [("isDisjoint(with: [.command, .control])", "isDisjoint(with: [.command, .option, .control])", 1)],
-    "App/SpotTarget.swift": [("    var id: Self { self }", "    static let allCases: [Self] = [.proTools, .abletonLive, .reaper, .soundCraft, .premierePro]; var id: Self { self }", 1),
+    "App/SpotTarget.swift": [("    var id: Self { self }", "    static let allCases: [Self] = [.proTools, .abletonLive, .reaper, .cubase, .soundCraft, .daVinciResolve, .premierePro]; var id: Self { self }", 1),
                                  # By the beginning of their file's name too.
                                  ("bundleIdentifier == LogicClient.bundleIdentifier", "false", 1), ("bundleIdentifier == LiveClient.bundleIdentifier", "bundleIdentifier.isProgram(LiveClient.bundleIdentifier)", 1),
                                  ("bundleIdentifier == ReaperClient.bundleIdentifier", "bundleIdentifier.isProgram(ReaperClient.bundleIdentifier)", 1), ("bundleIdentifier == SoundCraftClient.bundleIdentifier", "bundleIdentifier.isProgram(SoundCraftClient.bundleIdentifier)", 1),
-                                 ("bundleIdentifier.hasPrefix(PremiereClient.bundleIdentifierPrefix)", "bundleIdentifier.isProgram(PremiereClient.bundleIdentifierPrefix)", 1)],
+                                 ("bundleIdentifier.hasPrefix(PremiereClient.bundleIdentifierPrefix)", "bundleIdentifier.isProgram(PremiereClient.bundleIdentifierPrefix)", 1),
+                                 ("bundleIdentifier.hasPrefix(CubaseClient.bundleIdentifierPrefix)", "bundleIdentifier.isProgram(CubaseClient.bundleIdentifierPrefix)", 1),
+                                 ("bundleIdentifier.hasPrefix(ResolveClient.bundleIdentifierPrefix)", "bundleIdentifier.isProgram(ResolveClient.bundleIdentifierPrefix)", 1)],
+    # The MIDI port for Cubase, which Windows has to be given.
+    "App/AppModel.swift": [("private(set) var spotSetup: SpotSetup?", "var spotSetup: SpotSetup?", 1)],
+    "App/ContentView.swift": [("presenting: model.spotSetup) { _ in", "presenting: model.spotSetup) { setup in if setup.addsPort { Button(\"Add MIDI Port\", action: model.addCubasePort); Button(\"Cancel\", role: .cancel) {} }", 1)],
+    "Settings/SpotSettingsView.swift": [("                    Button(\"Show in Finder\") {\n                        _ = try? CubaseRemoteScript.install()", "                    CubasePortButton(); Button(\"Show in Finder\") {\n                        _ = try? CubaseRemoteScript.install()", 1),
+                                        ("in Cubase's folder, in Documents. Restart Cubase once", "in Cubase's folder, in Documents, and talks to it through a MIDI port of its own, which only Cubase sees: an administrator adds it once. Restart Cubase once", 1)],
+    "Cubase/CubaseClient.swift": [("com.steinberg.cubase\"", "Cubase\"", 1), ("$0.bundleIdentifier?.hasPrefix(bundleIdentifierPrefix) == true", "$0.executableName.isProgram(bundleIdentifierPrefix)", 1),
+                                  ("            guard app != nil else", "            guard CubasePort.isInstalled else { throw CubaseError.noPort }; guard app != nil else", 1)],
+    # Cubase converts the sounds to the rate of the project, which can't be known: each goes at its own.
+    "Cubase/CubaseSpotter.swift": [("var pasteboard: NSPasteboard.Name?", "var pasteboard: String?", 1), ("nil: that of the project.", "nil: that of each sound.", 1), ("activate(from: .current)", "activate()", 1),
+                                   (" ?? CubaseSampleRate.current(of: CubaseClient.app?.processIdentifier)", "", 1), ("BorrowedPasteboard(surroundings.pasteboard.map { NSPasteboard(name: $0) } ?? .general)", "BorrowedPasteboard()", 1)],
+    # Its Python is in the folder of the app. What it's given is closed here once it has it: it would wait for the end for ever.
+    "DaVinciResolve/ResolveClient.swift": [("com.blackmagic-design.DaVinciResolve", "Resolve.exe", 1), ("$0.bundleIdentifier?.hasPrefix(bundleIdentifierPrefix) == true", "$0.executableName.isProgram(bundleIdentifierPrefix)", 1),
+                                           ("let bundle = app.bundleURL", "let bundle = app.executableURL?.deletingLastPathComponent()", 1), ("Contents/Applications/ResolvePython", "ResolvePython/ResolvePython.exe", 1),
+                                           ("let process = Process(), input", "let process = QuietProcess(), input", 1), ("        if let environment { process.environment = environment }\n", "\n", 1),
+                                           ("URL(filePath: \"/\")", "python.deletingLastPathComponent()", 1), ("standardInput = input", "standardInput = input.fileHandleForReading", 1),
+                                           ("standardOutput = output", "standardOutput = output.fileHandleForWriting", 1),
+                                           ("try launcher.launch(process)", "do { defer { try? input.fileHandleForReading.close(); try? output.fileHandleForWriting.close() }; try launcher.launch(process) }", 1)],
+    "DaVinciResolve/ResolveSpotter.swift": [("url.path(percentEncoded: false)", "url.shownPath", 1)],
     "Settings/SpottedFilesSection.swift": [("(keeper.folder.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath", "keeper.folder.shownPath.trimmingCharacters(in: [\"\\\\\"])", 1)],
     # The header is moved there, where the Mac scrolls what is around it.
     "Browser/FileTableHeaderView.swift": [("superview?.bounds.maxX ?? bounds.maxX", "superview.map { $0.bounds.maxX - frame.minX } ?? bounds.maxX", 1)],
@@ -117,6 +137,10 @@ ONLY_IN = {
         ("        var list = MIDIEventList()\n        // A system", "        // A system", 1),
         ("        let packet = MIDIEventListInit(&list, ._1_0)\n        _ = MIDIEventListAdd(&list, MemoryLayout<MIDIEventList>.size, packet, 0, words.count, words)\n        #expect(MIDIMessage.messages(in: &list) == [.noteOn(69, level: MIDIMessage.level(ofVelocity: 64))])", "        _ = words", 1),
     ],
+    # Swift's Python, in the folder of each test: this one doesn't read PYTHONPATH, as Resolve's.
+    "ResolveTests.swift": [('ResolveClient(python: URL(filePath: "/usr/bin/python3"), environment: ["PYTHONPATH": folder.path(percentEncoded: false), "PYTHONDONTWRITEBYTECODE": "1"])', "ResolveClient(python: try TestTools.python(in: folder))", 1),
+                           ('FileManager.default.isExecutableFile(atPath: "/usr/bin/python3")', "TestTools.python != nil", 1),
+                           ('isApp("com.blackmagic-design.DaVinciResolve")', 'isApp("Resolve.exe")', 1), ('isApp("com.blackmagic-design.DaVinciPanels")', 'isApp("DaVinci Control Panels Setup.exe")', 1)],
     # Windows' own voices.
     "ParakeetTests.swift": [("""        let say = Process()
         say.executableURL = URL(filePath: "/usr/bin/say")

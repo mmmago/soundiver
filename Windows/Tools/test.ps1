@@ -36,7 +36,7 @@ if (!$NoBuild) {
 $library = "$env:TEMP\SoundiverTests\Library.sqlite"
 New-Item -ItemType Directory -Force (Split-Path $library) | Out-Null
 # One after the other: they share the keyboard and the front of the screen.
-$arguments = "--no-parallel", "-ptslPort", "31499", "-livePort", "31498", "-reaperPort", "31497", "-premierePort", "31496", "-soundcraftPort", "31495", "-libraryPath", $library
+$arguments = "--no-parallel", "-ptslPort", "31499", "-livePort", "31498", "-reaperPort", "31497", "-premierePort", "31496", "-soundcraftPort", "31495", "-cubasePort", "Soundiver Test", "-libraryPath", $library
 if ($Filter) { $arguments += "--filter", $Filter }
 & "$app\SoundiverTests.exe" @arguments
 exit $LASTEXITCODE

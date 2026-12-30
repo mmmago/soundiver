@@ -98,6 +98,11 @@ public final class QuietProcess: Sendable {
         }
         thread.start()
     }
+    /// Once it has ended.
+    public func waitUntilExit() {
+        guard let process = state.withLock({ $0.process.map { UInt(bitPattern: $0) } }) else { return }
+        WaitForSingleObject(HANDLE(bitPattern: process), INFINITE)
+    }
     private static func problem(_ program: String) -> any Error {
         let code = GetLastError()
         return CocoaError(code == DWORD(ERROR_FILE_NOT_FOUND) || code == DWORD(ERROR_PATH_NOT_FOUND) ? .fileNoSuchFile : code == DWORD(ERROR_ACCESS_DENIED) ? .fileReadNoPermission : .executableNotLoadable, userInfo: [NSFilePathErrorKey: program])
