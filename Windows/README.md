@@ -26,6 +26,6 @@ The installers are made by [Inno Setup](https://jrsoftware.org/isinfo.php) (`win
 
 - **Plug-ins** (the Sampler and the Host in a DAW): VST3 only. Pro Tools only takes AAX, which PACE has to sign: not there. They come with the installer, for the processor of the app, and for both on an ARM PC, where many DAWs are still for x64.
 - **Effects**: VST3 only, there are no Audio Units on Windows. The ARM64 app opens ARM64 (or ARM64X) plug-ins only. On an ARM PC whose plug-ins are for x64, use the x64 app: Windows runs both.
-- **Spotting**: Pro Tools, Ableton Live, REAPER, Cubase, SoundCraft, DaVinci Resolve Studio and Premiere Pro. Logic Pro is only on the Mac. Cubase needs a MIDI port that Soundiver adds to Windows, with an administrator's password, the first time.
+- **Spotting**: Pro Tools, Ableton Live, REAPER, Cubase, SoundCraft, DaVinci Resolve Studio and Premiere Pro. Logic Pro is only on the Mac. Cubase needs a MIDI port that Soundiver adds to Windows, with an administrator's password, the first time. DaVinci Resolve Studio was only tried with a stand-in, not with Resolve itself: if something goes wrong, open an issue, or a pull request.
 - **Transcription**: by NVIDIA's Parakeet, on the PC, in place of macOS's recognizer. It isn't installed with the app: Settings → Transcription → Install (670 MB). It finds the language by itself, among 25 European ones.
 - **Keys**: Ctrl is the Mac's ⌘ and Alt its ⌥. What ⌃ does on the Mac is on Alt, and on Shift for the pitch slider: Windows keeps its own key for itself.
