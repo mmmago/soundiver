@@ -5002,6 +5002,8 @@ private func schedule(_ buffer: AVAudioPCMBuffer, on player: AVAudioPlayerNode) 
         model.keys.set(.named("Space"), for: .zoomIn)
         try await send("j", 38)
         #expect(model.player.isShuttling)
+        // The output takes a moment to start.
+        try await wait { (model.player.position ?? 480_000) < 480_000 }
         try await send("j", 38, type: .keyUp)
         #expect(!model.player.isPlaying && model.cursor < 480_000)
         try await send("\u{F702}", 123, [.function, .numericPad])
