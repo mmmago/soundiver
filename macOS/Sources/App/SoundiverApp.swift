@@ -5,7 +5,19 @@ struct SoundiverApp: App {
     @State private var startup: Result<AppModel, Error>
 
     init() {
-        _startup = State(initialValue: Result { try AppModel() })
+        _startup = State(initialValue: Self.start())
+    }
+
+    /// The library goes to the folder that was chosen for it before anything reads it.
+    private static func start() -> Result<AppModel, Error> {
+        Result {
+            guard LibraryStore.customLocation == nil else { return try AppModel() }
+            let location = LibraryLocation(), problem = location.finishMove()
+            try location.check()
+            let model = try AppModel()
+            model.libraryError = problem
+            return model
+        }
     }
 
     var body: some Scene {
@@ -15,7 +27,7 @@ struct SoundiverApp: App {
                 ContentView(model: model)
                     .frame(minWidth: ContentView.minWidth, minHeight: 540)
             case .failure(let error):
-                ContentUnavailableView("Can't open the library", systemImage: "exclamationmark.triangle", description: Text(error.localizedDescription))
+                LibraryProblemView(error: error) { startup = Self.start() }
                     .frame(minWidth: 500, minHeight: 300)
             }
         }

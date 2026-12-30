@@ -70,9 +70,10 @@ final class UniverseModel {
         requestSelected()
     }
 
-    /// The listening goes on, so that the universe is ready next time.
-    func hide() {
+    /// `listening`: it goes on, so that the universe is ready next time.
+    func hide(listening: Bool = true) {
         isShown = false
+        if !listening { Task { await queue.stop() } }
     }
 
     /// A database was removed, or the disks changed.

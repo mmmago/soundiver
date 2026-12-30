@@ -14,7 +14,7 @@ final class SamplerPresets {
     static let fileExtension = "soundiverpreset"
     /// Said in the app's Info.plist.
     static let type = UTType(exportedAs: "mago.soundiver.sampler-preset")
-    static var defaultFolder: URL { LibraryStore.defaultLocation.deletingLastPathComponent().appending(path: "Sampler Presets", directoryHint: .isDirectory) }
+    static var defaultFolder: URL { LibraryStore.companionsFolder.appending(path: "Sampler Presets", directoryHint: .isDirectory) }
 
     init(folder: URL = SamplerPresets.defaultFolder) {
         self.folder = folder

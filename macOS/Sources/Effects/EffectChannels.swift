@@ -39,7 +39,7 @@ enum EffectChannels {
     }
 
     static var cacheLocation: URL {
-        LibraryStore.defaultLocation.deletingLastPathComponent().appending(path: "Effect Channels.json")
+        LibraryStore.companionsFolder.appending(path: "Effect Channels.json")
     }
 
     static func loadCache() -> [String: Entry] {

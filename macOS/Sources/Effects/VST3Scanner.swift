@@ -10,7 +10,7 @@ enum VST3Scanner {
     }
 
     static var cacheLocation: URL {
-        LibraryStore.defaultLocation.deletingLastPathComponent().appending(path: "VST3 Plugins.json")
+        LibraryStore.companionsFolder.appending(path: "VST3 Plugins.json")
     }
 
     /// Every .vst3 in the folders, also in their subfolders.

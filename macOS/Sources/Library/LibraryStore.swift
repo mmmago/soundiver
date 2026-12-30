@@ -164,12 +164,16 @@ final class LibraryStore: Sendable {
     private let searcher: SQLite
     private let reader: SQLite
 
-    static var defaultLocation: URL {
-        if let custom = UserDefaults.standard.string(forKey: "libraryPath") { return URL(filePath: custom) }
-        return AppIdentity.supportFolder.appending(path: "Library.sqlite")
-    }
+    let location: URL
+
+    /// `-libraryPath`, for the tests and to try something aside.
+    static var customLocation: URL? { UserDefaults.standard.string(forKey: "libraryPath").map { URL(filePath: $0) } }
+    static var defaultLocation: URL { customLocation ?? LibraryLocation().file }
+    /// Where the rest is kept (presets, list of the effects), wherever the user puts the library itself.
+    static var companionsFolder: URL { customLocation?.deletingLastPathComponent() ?? AppIdentity.supportFolder }
 
     init(location: URL = LibraryStore.defaultLocation) throws {
+        self.location = location
         try FileManager.default.createDirectory(at: location.deletingLastPathComponent(), withIntermediateDirectories: true)
         let path = location.path(percentEncoded: false)
         writer = try SQLite(path: path)
@@ -200,6 +204,8 @@ final class LibraryStore: Sendable {
         try Self.migrate(writer)
         searcher = try SQLite(path: path)
         reader = try SQLite(path: path)
+        // Gone with this connection, which is the one that `files` reads.
+        try reader.script("CREATE TEMP TABLE session_peaks(file_id INTEGER PRIMARY KEY, size INTEGER NOT NULL, modified REAL NOT NULL, data BLOB NOT NULL)")
     }
 
     private static func migrate(_ writer: SQLite) throws {
@@ -577,10 +583,11 @@ final class LibraryStore: Sendable {
         guard !ids.isEmpty else { return [] }
         return try reader.query("""
             SELECT f.id, f.database_id, f.name, d.root, p.path, f.duration, f.channels, f.sample_rate, f.bit_depth,
-                   f.description, f.custom_description, f.marked, f.category_id, f.peaks_state, k.data, COALESCE(f.library, ''),
+                   f.description, f.custom_description, f.marked, f.category_id, f.peaks_state, COALESCE(k.data, s.data), COALESCE(f.library, ''),
                    f.size, f.modified, x.data
             FROM json_each(?) j JOIN files f ON f.id = j.value JOIN databases d ON d.id = f.database_id
             JOIN folders p ON p.id = f.folder_id LEFT JOIN peaks k ON k.file_id = f.id
+            LEFT JOIN temp.session_peaks s ON s.file_id = f.id AND s.size = f.size AND s.modified = f.modified
             LEFT JOIN details x ON x.file_id = f.id AND x.version = \(FileDetails.version)
             """, [.text("[" + ids.map(String.init).joined(separator: ",") + "]")]) {
             let folder = $0.text(4).isEmpty ? $0.text(3) : Self.join($0.text(3), $0.text(4))
@@ -902,9 +909,17 @@ final class LibraryStore: Sendable {
         try writer.run("INSERT OR REPLACE INTO details(file_id, version, data) SELECT id, ?, ? FROM files WHERE id = ?", .int(FileDetails.version), .text(FileDetails.json(values)), .int(id))
     }
 
-    func pendingPeaks(in databases: [Int64], limit: Int) throws -> [Int64] {
-        let list = databases.map(String.init).joined(separator: ",")
-        return try searcher.query("SELECT id FROM files WHERE peaks_state = 0 AND database_id IN (\(list)) LIMIT \(limit)") { $0.int(0) }
+    /// The next files of a database without a waveform, by their id.
+    func pendingPeaks(in database: Int64, after id: Int64, limit: Int) throws -> [Int64] {
+        try searcher.query("SELECT id FROM files WHERE peaks_state = 0 AND database_id = ? AND id > ? ORDER BY id LIMIT \(limit)", [.int(database), .int(id)]) { $0.int(0) }
+    }
+
+    /// How many files still have no waveform, in every database.
+    func pendingPeaksCount() throws -> Int { try searcher.query("SELECT COUNT(*) FROM files WHERE peaks_state = 0") { Int($0.int(0)) }[0] }
+
+    /// Only until the app is closed: the file still waits for one that is kept.
+    func saveSessionPeaks(_ thumbnail: Thumbnail, for file: Int64) throws {
+        try reader.run("INSERT OR REPLACE INTO temp.session_peaks(file_id, size, modified, data) SELECT id, size, modified, ? FROM files WHERE id = ?", .blob(thumbnail.data), .int(file))
     }
 
     func savePeaks(_ thumbnail: Thumbnail?, for file: Int64) throws {

@@ -8,7 +8,7 @@ final class EffectPresets {
     @ObservationIgnored private let location: URL
 
     static var defaultLocation: URL {
-        LibraryStore.defaultLocation.deletingLastPathComponent().appending(path: "FX Presets.json")
+        LibraryStore.companionsFolder.appending(path: "FX Presets.json")
     }
 
     init(location: URL = EffectPresets.defaultLocation) {

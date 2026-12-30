@@ -33,11 +33,7 @@ enum UpdateInstaller {
         if answer.contains("(-128)") { throw CancellationError() }
         if let answer = answer.isEmpty ? nil : answer { throw ParakeetError(errorDescription: "It can't be installed. \(answer)") }
         try? FileManager.default.removeItem(at: file)
-        // The new one, once this one is gone.
-        let opener = Process()
-        opener.executableURL = URL(filePath: "/bin/sh")
-        opener.arguments = ["-c", "while /bin/kill -0 $1 2>/dev/null; do /bin/sleep 0.2; done; /usr/bin/open \"$2\"", "sh", String(ProcessInfo.processInfo.processIdentifier), app]
-        try opener.run()
+        try AppReopener.reopen(app)
     }
 
     /// The plug-ins that aren't there were left out by the user: they stay out. The names are those of Installer/Distribution.xml.

@@ -232,6 +232,21 @@ final class AppModel {
     let universe: UniverseModel
     /// A name or a description is being written in the list.
     @ObservationIgnored var isEditingText = false
+    /// Which sounds get a waveform in the list. Nothing of it is read nor saved with the tests' library.
+    var waveformDrawing: WaveformDrawing {
+        didSet {
+            guard waveformDrawing != oldValue else { return }
+            if savesVolume { UserDefaults.standard.set(waveformDrawing.rawValue, forKey: "waveformDrawing") }
+            startThumbnails()
+            if waveformDrawing == .selected {
+                if !universe.isShown { universe.hide(listening: false) }
+                if waveform != nil { drawSelected() }
+            } else {
+                // The rows on screen ask for theirs.
+                resultsVersion += 1
+            }
+        }
+    }
     /// Told when a file of the list has new details, such as its waveform.
     @ObservationIgnored var fileChanged: (Int64) -> Void = { _ in }
     /// Told when disks come or go: the files of the list may have been found again or lost.
@@ -651,6 +666,7 @@ final class AppModel {
         sampler = SamplerModel(routing: routing, defaults: library == nil ? .standard : nil)
         savesVolume = library == nil && UserDefaults.standard.string(forKey: "libraryPath") == nil
         spottedFiles = SpottedFilesKeeper(list: savesVolume ? AppIdentity.supportFolder.appending(path: "Spotted Files.json") : nil, defaults: savesVolume ? .standard : nil)
+        waveformDrawing = savesVolume ? UserDefaults.standard.string(forKey: "waveformDrawing").flatMap(WaveformDrawing.init) ?? .automatic : .automatic
         volume = UserDefaults.standard.double(forKey: "volume")
         autoplays = UserDefaults.standard.bool(forKey: "autoplays")
         skipsSilence = UserDefaults.standard.bool(forKey: "skipsSilence")
@@ -1100,9 +1116,17 @@ final class AppModel {
     }
 
     private func startThumbnails() {
-        let connected = databases.filter(\.isConnected).map(\.id)
-        Task { await thumbnails.start(databases: connected) }
+        let connected = databases.filter(\.isConnected).map(\.id), isAutomatic = waveformDrawing == .automatic
+        Task { if isAutomatic { await thumbnails.start(databases: connected) } else { await thumbnails.stop() } }
         startDetails()
+    }
+
+    /// The sound shown, once its big waveform has been read: its file is still in the memory of the system. Those of a multi-mono group too.
+    private func drawSelected() {
+        guard waveformDrawing == .selected else { return }
+        for file in multiMono?.files.compactMap({ $0 }) ?? file.map({ [$0] }) ?? [] where file.peaksState == .pending && file.thumbnail == nil {
+            Task { await thumbnails.request(file.id) }
+        }
     }
 
     /// Reads what the columns need from the files of the databases that are there, while one of them needs it.
@@ -1192,7 +1216,7 @@ final class AppModel {
     }
 
     func needsThumbnail(_ file: SoundFile) {
-        guard file.peaksState == .pending else { return }
+        guard waveformDrawing == .automatic, file.peaksState == .pending, file.thumbnail == nil else { return }
         Task { await thumbnails.request(file.id) }
     }
 
@@ -1433,7 +1457,7 @@ final class AppModel {
 
     func toggleUniverse() {
         if universe.isShown {
-            universe.hide()
+            universe.hide(listening: waveformDrawing == .automatic)
             window.focusFileList()
         } else {
             showUniverse()
@@ -1978,7 +2002,10 @@ final class AppModel {
                     waveform = data
                     if guardsGainFromClipping, clips { settings.gain = min(settings.gain, AudioSettings.gainBelowClipping(peak: data.peak)) }
                 }
-                if !Task.isCancelled { guardsGainFromClipping = false }
+                if !Task.isCancelled {
+                    guardsGainFromClipping = false
+                    drawSelected()
+                }
             } catch {
                 if !Task.isCancelled { waveformError = "Can't read this file: \(error.localizedDescription)" }
             }

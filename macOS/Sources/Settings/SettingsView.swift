@@ -39,6 +39,10 @@ struct SettingsView: View {
                 TranscriptionSettingsView(model: model)
                     .frame(width: Self.size.width, height: Self.size.height)
             }
+            Tab("Database", systemImage: "cylinder.split.1x2", value: SettingsTab.database) {
+                DatabaseSettingsView(model: model)
+                    .frame(width: Self.size.width, height: Self.size.height)
+            }
             Tab("Appearance", systemImage: "paintbrush", value: SettingsTab.appearance) {
                 AppearanceSettingsView(model: model)
                     .frame(width: Self.size.width, height: Self.size.height)

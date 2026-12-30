@@ -21,6 +21,9 @@ The format is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - On macOS, the lines of the clip gain and the pitch are hidden until their new button, under the waveform, shows them. The spectrogram's button is beside it, no longer over the waveform.
 - On macOS, "Search transcript" is above the waveform while a channel is transcribed, and fills up as its words are written.
 - On macOS, a mono sound has an "M" at the right of its waveform: a click transcribes it.
+- On macOS, Settings → Database says what the library contains and the room that each part takes, shows its file, and can move it to another folder.
+- On macOS, "Only the selected sounds", in Settings → Database, draws the waveforms of the list for the sounds that you select, until the app is closed, instead of reading every sound in the background. For hard disks with many sounds.
+- On macOS, sounds deleted or moved before their waveform was drawn no longer keep the app busy.
 - On Windows, ticking "Don't warn me again" closed the dialog at once.
 - On Windows, what the keys held over a control or the waveform would change is shown before the click.
 - "Don't warn me again", when a database is removed, is about that dialog: it turned off the warning about the channels that don't fit instead. Settings → Edit brings the warning back.
