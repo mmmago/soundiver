@@ -70,6 +70,8 @@ WORDS = [("Show in Finder", "Show in Explorer"), ("Move to Trash", "Move to Recy
 # on the Mac is done with Alt, and with Shift on the pitch slider, where Alt already puts it back to zero.
 ONLY_IN = {
     "About/AboutWindowView.swift": [('Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"', f'"{version}"', 1)],
+    # The kit shows the keys of Windows in place of the Mac's: they'd be there twice.
+    "About/AppRelease.swift": [(" (Ctrl or Alt on Windows)", "", 1), (" (Ctrl-drag on Windows)", "", 1)],
     # Its texts are a little higher there.
     "Sampler/SamplerPitchBlock.swift": [("Spacer(minLength: 4)", "Spacer(minLength: 2)", 2)],
     "App/KeyAction.swift": [(", .control)", ", .option)", 5)],
