@@ -42,7 +42,7 @@ struct DatabaseSettingsView: View {
 
     private var explanation: String {
         switch model.waveformDrawing {
-        case .automatic: "Each sound is read once, in the background, as soon as its disk is connected. Its waveform is then kept. On a hard disk with many sounds, this can take hours."
+        case .automatic: "Each sound is read once, in the background, as soon as its disk is connected. Its waveform is then kept."
         case .selected: "No waveform is drawn in the background: a sound gets its own when you select it, until Soundiver is closed. Those already kept are still shown. Universe, which listens to every sound, only does so while it's open."
         }
     }
